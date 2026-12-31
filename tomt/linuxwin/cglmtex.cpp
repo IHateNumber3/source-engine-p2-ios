@@ -129,6 +129,136 @@ const GLMTexFormatDesc g_formatDescTable[] =
 
 int	g_formatDescTableCount = sizeof(g_formatDescTable) / sizeof( g_formatDescTable[0] );
 
+// DXT/BC texture compatibility for Apple GPUs without BC texture compression.
+// The CPU backing store remains in its original Source DXT format; only the
+// Metal upload is expanded to RGBA8.
+static bool IsDXTFormat( D3DFORMAT format )
+{
+	return format == D3DFMT_DXT1 || format == D3DFMT_DXT3 || format == D3DFMT_DXT5;
+}
+
+static bool SupportsBCTextureCompression()
+{
+	return g_pMetalRenderer && g_pMetalRenderer->GetDevice() &&
+		g_pMetalRenderer->GetDevice()->supportsBCTextureCompression();
+}
+
+static unsigned int ReadDXT16( const unsigned char *p )
+{
+	return (unsigned int)p[0] | ( (unsigned int)p[1] << 8 );
+}
+
+static unsigned int Expand565( unsigned int c )
+{
+	unsigned int r = ( c >> 11 ) & 31;
+	unsigned int g = ( c >> 5 ) & 63;
+	unsigned int b = c & 31;
+	return ( ( ( r << 3 ) | ( r >> 2 ) ) << 24 ) |
+		( ( ( g << 2 ) | ( g >> 4 ) ) << 16 ) |
+		( ( ( b << 3 ) | ( b >> 2 ) ) << 8 ) | 255;
+}
+
+static void DecodeDXTColorBlock( const unsigned char *block, unsigned int colors[4], bool forceFour )
+{
+	const unsigned int c0 = ReadDXT16( block );
+	const unsigned int c1 = ReadDXT16( block + 2 );
+	colors[0] = Expand565( c0 );
+	colors[1] = Expand565( c1 );
+	const unsigned int r0 = ( colors[0] >> 24 ) & 255, g0 = ( colors[0] >> 16 ) & 255, b0 = ( colors[0] >> 8 ) & 255;
+	const unsigned int r1 = ( colors[1] >> 24 ) & 255, g1 = ( colors[1] >> 16 ) & 255, b1 = ( colors[1] >> 8 ) & 255;
+	if ( c0 > c1 || forceFour )
+	{
+		colors[2] = ( ( ( 2*r0 + r1 ) / 3 ) << 24 ) | ( ( ( 2*g0 + g1 ) / 3 ) << 16 ) | ( ( ( 2*b0 + b1 ) / 3 ) << 8 ) | 255;
+		colors[3] = ( ( ( r0 + 2*r1 ) / 3 ) << 24 ) | ( ( ( g0 + 2*g1 ) / 3 ) << 16 ) | ( ( ( b0 + 2*b1 ) / 3 ) << 8 ) | 255;
+	}
+	else
+	{
+		colors[2] = ( ( ( r0 + r1 ) / 2 ) << 24 ) | ( ( ( g0 + g1 ) / 2 ) << 16 ) | ( ( ( b0 + b1 ) / 2 ) << 8 ) | 255;
+		colors[3] = 0;
+	}
+}
+
+static void DecodeDXTBlock( const unsigned char *block, D3DFORMAT format, unsigned char rgba[64] )
+{
+	const unsigned char *colorBlock = block + ( format == D3DFMT_DXT1 ? 0 : 8 );
+	unsigned int colors[4];
+	DecodeDXTColorBlock( colorBlock, colors, format != D3DFMT_DXT1 );
+	unsigned int colorIndices = (unsigned int)colorBlock[4] |
+		( (unsigned int)colorBlock[5] << 8 ) | ( (unsigned int)colorBlock[6] << 16 ) |
+		( (unsigned int)colorBlock[7] << 24 );
+
+	unsigned char alpha[16];
+	for ( int i = 0; i < 16; ++i ) alpha[i] = 255;
+	if ( format == D3DFMT_DXT3 )
+	{
+		for ( int i = 0; i < 16; ++i )
+		{
+			const unsigned int packed = block[i / 2];
+			alpha[i] = (unsigned char)( ( ( i & 1 ) ? packed >> 4 : packed & 15 ) * 17 );
+		}
+	}
+	else if ( format == D3DFMT_DXT5 )
+	{
+		const unsigned int a0 = block[0], a1 = block[1];
+		unsigned char table[8];
+		table[0] = (unsigned char)a0; table[1] = (unsigned char)a1;
+		if ( a0 > a1 )
+		{
+			for ( int i = 1; i <= 6; ++i ) table[i+1] = (unsigned char)( ( ( 7-i )*a0 + i*a1 ) / 7 );
+		}
+		else
+		{
+			for ( int i = 1; i <= 4; ++i ) table[i+1] = (unsigned char)( ( ( 5-i )*a0 + i*a1 ) / 5 );
+			table[6] = 0; table[7] = 255;
+		}
+		unsigned long long bits = 0;
+		for ( int i = 0; i < 6; ++i ) bits |= ( (unsigned long long)block[2+i] << ( 8*i ) );
+		for ( int i = 0; i < 16; ++i ) alpha[i] = table[( bits >> ( 3*i ) ) & 7];
+	}
+
+	for ( int i = 0; i < 16; ++i )
+	{
+		const unsigned int c = colors[( colorIndices >> ( 2*i ) ) & 3];
+		rgba[i*4+0] = (unsigned char)( c >> 24 );
+		rgba[i*4+1] = (unsigned char)( c >> 16 );
+		rgba[i*4+2] = (unsigned char)( c >> 8 );
+		rgba[i*4+3] = format == D3DFMT_DXT1 && c == 0 ? 0 : alpha[i];
+	}
+}
+
+static bool DecodeDXTImageToRGBA( const void *source, int width, int height, D3DFORMAT format, unsigned char *destination )
+{
+	if ( !source || !destination || width <= 0 || height <= 0 || !IsDXTFormat( format ) )
+		return false;
+	const unsigned char *src = (const unsigned char *)source;
+	const int blockBytes = format == D3DFMT_DXT1 ? 8 : 16;
+	const int blocksWide = ( width + 3 ) / 4;
+	const int blocksHigh = ( height + 3 ) / 4;
+	for ( int by = 0; by < blocksHigh; ++by )
+	{
+		for ( int bx = 0; bx < blocksWide; ++bx )
+		{
+			unsigned char decoded[64];
+			DecodeDXTBlock( src, format, decoded );
+			src += blockBytes;
+			for ( int py = 0; py < 4; ++py )
+			{
+				const int y = by*4 + py;
+				if ( y >= height ) continue;
+				for ( int px = 0; px < 4; ++px )
+				{
+					const int x = bx*4 + px;
+					if ( x >= width ) continue;
+					memcpy( destination + ( (size_t)y * width + x ) * 4, decoded + ( py*4 + px ) * 4, 4 );
+				}
+			}
+		}
+	}
+	return true;
+}
+
+
+
 const GLMTexFormatDesc *GetFormatDesc( D3DFORMAT format )
 {
 	for( int i=0; i<g_formatDescTableCount; i++)
@@ -700,8 +830,12 @@ CGLMTex::CGLMTex( GLMContext *ctx, GLMTexLayout *layout, uint levels, const char
 	const bool renderable = ( layout->m_key.m_texFlags & kGLMTexRenderable ) != 0;
 	const auto pixelFormat = ( layout->m_key.m_texFlags & kGLMTexSRGB )
 		? layout->m_format->m_glIntFormatSRGB : layout->m_format->m_glIntFormat;
+	const bool dxtFallback = IsDXTFormat( layout->m_format->m_d3dFormat ) && !SupportsBCTextureCompression();
+	const MTL::PixelFormat texturePixelFormat = dxtFallback
+		? ( ( layout->m_key.m_texFlags & kGLMTexSRGB ) ? MTL::PixelFormatRGBA8Unorm_sRGB : MTL::PixelFormatRGBA8Unorm )
+		: pixelFormat;
 	m_pTextureDescriptor = MTL::TextureDescriptor::alloc()->init();
-	m_pTextureDescriptor->setPixelFormat( pixelFormat );
+	m_pTextureDescriptor->setPixelFormat( texturePixelFormat );
 	m_pTextureDescriptor->setWidth( layout->m_key.m_xSize );
 	m_pTextureDescriptor->setHeight( layout->m_key.m_ySize );
 	m_pTextureDescriptor->setDepth( layout->m_key.m_zSize );
@@ -1159,6 +1293,9 @@ void CGLMTex::WriteTexels( GLMTexLockDesc *desc, bool writeWholeSlice, bool noDa
 	// (mechanism not policy)
 	
 	MTL::PixelFormat intformat = (m_layout->m_key.m_texFlags & kGLMTexSRGB) ? format->m_glIntFormatSRGB : format->m_glIntFormat;
+	const bool dxtFallback = IsDXTFormat( format->m_d3dFormat ) && !SupportsBCTextureCompression();
+	if ( dxtFallback )
+		intformat = ( m_layout->m_key.m_texFlags & kGLMTexSRGB ) ? MTL::PixelFormatRGBA8Unorm_sRGB : MTL::PixelFormatRGBA8Unorm;
 	if (CommandLine()->FindParm("-disable_srgbtex"))
 	{
 		// force non srgb flavor - experiment to make ATI r600 happy on 10.5.8 (maybe x1600 too!)
@@ -1247,14 +1384,33 @@ void CGLMTex::WriteTexels( GLMTexLockDesc *desc, bool writeWholeSlice, bool noDa
 			if (format->m_chunkSize != 1)
 			{
 				Assert( writeWholeSlice );	//subimage not implemented in this path yet
-
-				NS::UInteger bytesPerRow = ( (slice->m_xSize + 3) / 4 ) * format->m_bytesPerSquareChunk;
 				MTL::Region region = MTL::Region::Make2D(0, 0, slice->m_xSize, slice->m_ySize);
 				if (!m_texName) m_texName = g_pMetalRenderer->NewTexture( m_pTextureDescriptor );
 
-				m_texName->replaceRegion(region, desc->m_req.m_mip, sliceAddress, bytesPerRow);
-				++g_tomtPerf.texUploadCount;
-				g_tomtPerf.texUploadBytes += static_cast<uint64_t>( bytesPerRow ) * static_cast<uint64_t>( ( slice->m_ySize + 3 ) / 4 );
+				if ( dxtFallback )
+				{
+					const size_t decodedSize = (size_t)slice->m_xSize * (size_t)slice->m_ySize * 4;
+					unsigned char *decoded = (unsigned char *)malloc( decodedSize );
+					if ( !decoded || !DecodeDXTImageToRGBA( sliceAddress, slice->m_xSize, slice->m_ySize, format->m_d3dFormat, decoded ) )
+					{
+						free( decoded );
+						Warning( "TOMT: failed to decode DXT texture for non-BC Metal device (%dx%d).\\n", slice->m_xSize, slice->m_ySize );
+					}
+					else
+					{
+						m_texName->replaceRegion( region, desc->m_req.m_mip, decoded, (NS::UInteger)slice->m_xSize * 4 );
+						++g_tomtPerf.texUploadCount;
+						g_tomtPerf.texUploadBytes += decodedSize;
+					}
+					free( decoded );
+				}
+				else
+				{
+					const NS::UInteger bytesPerRow = ( (slice->m_xSize + 3) / 4 ) * format->m_bytesPerSquareChunk;
+					m_texName->replaceRegion(region, desc->m_req.m_mip, sliceAddress, bytesPerRow);
+					++g_tomtPerf.texUploadCount;
+					g_tomtPerf.texUploadBytes += static_cast<uint64_t>( bytesPerRow ) * static_cast<uint64_t>( ( slice->m_ySize + 3 ) / 4 );
+				}
 			}
 			else
 			{
