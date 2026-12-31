@@ -1116,6 +1116,12 @@ void CGLMTex::CalcTexelDataOffsetAndStrides( int sliceIndex, int x, int y, int z
 
 void CGLMTex::ReadTexels( GLMTexLockDesc *desc, bool readWholeSlice )
 {
+	// DXT fallback textures are uploaded from the original compressed CPU backing.
+	// They are not render targets, so keep that source copy rather than attempting
+	// to read RGBA bytes back into a DXT-compressed storage layout.
+	if ( IsDXTFormat( m_layout->m_format->m_d3dFormat ) && !SupportsBCTextureCompression() )
+		return;
+
 	GLMRegion	readBox;
 	
 	if (readWholeSlice)
@@ -1482,20 +1488,33 @@ void CGLMTex::WriteTexels( GLMTexLockDesc *desc, bool writeWholeSlice, bool noDa
 			m_pTextureDescriptor->setPixelFormat( intformat );
 			if ( !m_texName )
 				m_texName = g_pMetalRenderer->NewTexture( m_pTextureDescriptor );
-			const NS::UInteger bytesPerRow = ( format->m_chunkSize != 1 )
-				? ( ( ( slice->m_xSize + 3 ) / 4 ) * format->m_bytesPerSquareChunk )
-				: ( slice->m_xSize * bytesPerTexel );
 			if ( m_texName && sliceAddress )
 			{
-				m_texName->replaceRegion(
-					MTL::Region::Make2D( 0, 0, slice->m_xSize, slice->m_ySize ),
-					desc->m_req.m_mip,
-					desc->m_req.m_face,
-					sliceAddress,
-					bytesPerRow,
-					0 );
-				++g_tomtPerf.texUploadCount;
-				g_tomtPerf.texUploadBytes += static_cast<uint64_t>( bytesPerRow ) * static_cast<uint64_t>( ( format->m_chunkSize != 1 ) ? ( ( slice->m_ySize + 3 ) / 4 ) : slice->m_ySize );
+				if ( dxtFallback )
+				{
+					const size_t decodedSize = (size_t)slice->m_xSize * (size_t)slice->m_ySize * 4;
+					unsigned char *decoded = (unsigned char *)malloc( decodedSize );
+					if ( decoded && DecodeDXTImageToRGBA( sliceAddress, slice->m_xSize, slice->m_ySize, format->m_d3dFormat, decoded ) )
+					{
+						m_texName->replaceRegion( MTL::Region::Make2D( 0, 0, slice->m_xSize, slice->m_ySize ),
+							desc->m_req.m_mip, desc->m_req.m_face, decoded, (NS::UInteger)slice->m_xSize * 4, 0 );
+						++g_tomtPerf.texUploadCount;
+						g_tomtPerf.texUploadBytes += decodedSize;
+					}
+					else
+						Warning( "TOMT: failed to decode DXT cube face for non-BC Metal device.\\n" );
+					free( decoded );
+				}
+				else
+				{
+					const NS::UInteger bytesPerRow = ( format->m_chunkSize != 1 )
+						? ( ( ( slice->m_xSize + 3 ) / 4 ) * format->m_bytesPerSquareChunk )
+						: ( slice->m_xSize * bytesPerTexel );
+					m_texName->replaceRegion( MTL::Region::Make2D( 0, 0, slice->m_xSize, slice->m_ySize ),
+						desc->m_req.m_mip, desc->m_req.m_face, sliceAddress, bytesPerRow, 0 );
+					++g_tomtPerf.texUploadCount;
+					g_tomtPerf.texUploadBytes += static_cast<uint64_t>( bytesPerRow ) * static_cast<uint64_t>( ( format->m_chunkSize != 1 ) ? ( ( slice->m_ySize + 3 ) / 4 ) : slice->m_ySize );
+				}
 			}
 			m_sliceFlags[ desc->m_sliceIndex ] |= kSliceValid;
 		}
