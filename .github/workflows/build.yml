@@ -19,6 +19,22 @@ jobs:
           xcodebuild -version
           xcrun --sdk iphoneos --show-sdk-version
 
+      - name: Fix libpng legacy Apple platform detection
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+
+          path = Path("thirdparty/libpng/pngpriv.h")
+          source = path.read_text()
+          old = "defined(THINK_C) || defined(__SC__) || defined(TARGET_OS_MAC)"
+          new = "defined(THINK_C) || defined(__SC__) || (defined(TARGET_OS_MAC) && !defined(__APPLE__))"
+
+          if old not in source:
+              raise SystemExit("Expected legacy libpng TARGET_OS_MAC condition was not found")
+          path.write_text(source.replace(old, new, 1))
+          print("Patched libpng to use math.h on modern Apple platforms")
+          PY
+
       - name: Build FreeType for iOS arm64
         run: |
           cmake -S thirdparty/freetype -B build/freetype-ios \
