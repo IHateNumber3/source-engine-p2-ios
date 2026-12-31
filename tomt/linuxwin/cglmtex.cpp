@@ -1399,7 +1399,6 @@ void CGLMTex::WriteTexels( GLMTexLockDesc *desc, bool writeWholeSlice, bool noDa
 					unsigned char *decoded = (unsigned char *)malloc( decodedSize );
 					if ( !decoded || !DecodeDXTImageToRGBA( sliceAddress, slice->m_xSize, slice->m_ySize, format->m_d3dFormat, decoded ) )
 					{
-						free( decoded );
 						Warning( "TOMT: failed to decode DXT texture for non-BC Metal device (%dx%d).\\n", slice->m_xSize, slice->m_ySize );
 					}
 					else
