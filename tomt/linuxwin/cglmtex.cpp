@@ -1416,6 +1416,7 @@ void CGLMTex::WriteTexels( GLMTexLockDesc *desc, bool writeWholeSlice, bool noDa
 					++g_tomtPerf.texUploadCount;
 					g_tomtPerf.texUploadBytes += static_cast<uint64_t>( bytesPerRow ) * static_cast<uint64_t>( ( slice->m_ySize + 3 ) / 4 );
 				}
+				m_sliceFlags[ desc->m_sliceIndex ] |= kSliceValid;
 			}
 			else
 			{
