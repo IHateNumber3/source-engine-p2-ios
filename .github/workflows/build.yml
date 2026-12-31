@@ -48,6 +48,11 @@ jobs:
             -DBUILD_TESTS=OFF \
             -DCMAKE_POLICY_VERSION_MINIMUM=3.5
           cmake --build build/libjpeg-ios --config Release --target install --parallel
+          mkdir -p "$GITHUB_WORKSPACE/lib/ios/aarch64"
+          cp "$GITHUB_WORKSPACE/libjpeg.a" "$GITHUB_WORKSPACE/lib/ios/aarch64/libjpeg.a"
+          cp "$GITHUB_WORKSPACE"/j{error,morecfg,peglib,config}.h "$GITHUB_WORKSPACE/lib/ios/aarch64/"
+          test -s "$GITHUB_WORKSPACE/lib/ios/aarch64/libjpeg.a"
+          ls -l "$GITHUB_WORKSPACE/lib/ios/aarch64/libjpeg.a"
 
       - name: Configure iOS build
         run: |
