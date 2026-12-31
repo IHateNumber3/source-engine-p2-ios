@@ -1473,12 +1473,37 @@ void CGLMTex::WriteTexels( GLMTexLockDesc *desc, bool writeWholeSlice, bool noDa
 			int chunksWide = (slice->m_xSize + (format->m_chunkSize - 1)) / format->m_chunkSize;
 			int chunksHigh = (slice->m_ySize + (format->m_chunkSize - 1)) / format->m_chunkSize;
 			NS::UInteger bytesPerRow = chunksWide * (format->m_chunkSize == 1 ? bytesPerTexel : format->m_bytesPerSquareChunk);
-			NS::UInteger bytesPerImage = chunksHigh * bytesPerRow; 
-			m_texName->replaceRegion(MTL::Region::Make3D(0, 0, 0, slice->m_xSize, slice->m_ySize, slice->m_zSize), desc->m_req.m_mip, 0, noDataWrite ? NULL : sliceAddress, bytesPerRow, bytesPerImage);
-			if ( !noDataWrite )
+			NS::UInteger bytesPerImage = chunksHigh * bytesPerRow;
+			if ( dxtFallback && !noDataWrite )
 			{
-				++g_tomtPerf.texUploadCount;
-				g_tomtPerf.texUploadBytes += static_cast<uint64_t>( bytesPerImage ) * static_cast<uint64_t>( slice->m_zSize );
+				const size_t compressedSliceSize = (size_t)bytesPerImage;
+				const size_t decodedRowBytes = (size_t)slice->m_xSize * 4;
+				const size_t decodedImageBytes = decodedRowBytes * (size_t)slice->m_ySize;
+				const size_t decodedSize = decodedImageBytes * (size_t)slice->m_zSize;
+				unsigned char *decoded = (unsigned char *)malloc( decodedSize );
+				bool decodedOK = decoded != NULL;
+				for ( int z = 0; decodedOK && z < slice->m_zSize; ++z )
+					decodedOK = DecodeDXTImageToRGBA( (const unsigned char *)sliceAddress + compressedSliceSize * z,
+						slice->m_xSize, slice->m_ySize, format->m_d3dFormat, decoded + decodedImageBytes * z );
+				if ( decodedOK )
+				{
+					m_texName->replaceRegion( MTL::Region::Make3D( 0, 0, 0, slice->m_xSize, slice->m_ySize, slice->m_zSize ),
+						desc->m_req.m_mip, 0, decoded, (NS::UInteger)decodedRowBytes, (NS::UInteger)decodedImageBytes );
+					++g_tomtPerf.texUploadCount;
+					g_tomtPerf.texUploadBytes += decodedSize;
+				}
+				else
+					Warning( "TOMT: failed to decode DXT volume texture for non-BC Metal device.\\n" );
+				free( decoded );
+			}
+			else
+			{
+				m_texName->replaceRegion( MTL::Region::Make3D(0, 0, 0, slice->m_xSize, slice->m_ySize, slice->m_zSize), desc->m_req.m_mip, 0, noDataWrite ? NULL : sliceAddress, bytesPerRow, bytesPerImage);
+				if ( !noDataWrite )
+				{
+					++g_tomtPerf.texUploadCount;
+					g_tomtPerf.texUploadBytes += static_cast<uint64_t>( bytesPerImage ) * static_cast<uint64_t>( slice->m_zSize );
+				}
 			}
 		}
 		break;
