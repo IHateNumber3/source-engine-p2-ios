@@ -103,36 +103,36 @@ jobs:
           path.write_text(source.replace(old, "if(APPLE)"))
           print("Enabled Apple framework detection for iOS in libcurl")
           PY
-          cmake -S thirdparty/curl -B build/curl-ios \\
-            -DCMAKE_SYSTEM_NAME=iOS \\
-            -DCMAKE_OSX_SYSROOT=iphoneos \\
-            -DCMAKE_OSX_ARCHITECTURES=arm64 \\
-            -DCMAKE_OSX_DEPLOYMENT_TARGET=12.0 \\
-            -DCMAKE_INSTALL_PREFIX="$GITHUB_WORKSPACE/lib/ios/aarch64" \\
-            -DCMAKE_INSTALL_LIBDIR=. \\
-            -DBUILD_SHARED_LIBS=OFF \\
-            -DBUILD_CURL_EXE=OFF \\
-            -DBUILD_TESTING=OFF \\
-            -DPICKY_COMPILER=OFF \\
-            -DENABLE_THREADED_RESOLVER=OFF \\
-            -DCMAKE_USE_SECTRANSP=ON \\
-            -DCMAKE_USE_OPENSSL=OFF \\
-            -DCURL_DISABLE_LDAP=ON \\
-            -DCURL_DISABLE_LDAPS=ON \\
-            -DCURL_DISABLE_TELNET=ON \\
-            -DCURL_DISABLE_TFTP=ON \\
-            -DCURL_DISABLE_DICT=ON \\
-            -DCURL_DISABLE_FILE=ON \\
-            -DCURL_DISABLE_FTP=ON \\
-            -DCURL_DISABLE_RTSP=ON \\
-            -DCURL_DISABLE_POP3=ON \\
-            -DCURL_DISABLE_IMAP=ON \\
-            -DCURL_DISABLE_SMTP=ON \\
-            -DCURL_DISABLE_GOPHER=ON \\
-            -DCURL_DISABLE_MQTT=ON \\
-            -DCURL_DISABLE_SMB=ON \\
-            -DCURL_DISABLE_PROXY=OFF \\
-            -DCURL_ZLIB=OFF \\
+          cmake -S thirdparty/curl -B build/curl-ios \
+            -DCMAKE_SYSTEM_NAME=iOS \
+            -DCMAKE_OSX_SYSROOT=iphoneos \
+            -DCMAKE_OSX_ARCHITECTURES=arm64 \
+            -DCMAKE_OSX_DEPLOYMENT_TARGET=12.0 \
+            -DCMAKE_INSTALL_PREFIX="$GITHUB_WORKSPACE/lib/ios/aarch64" \
+            -DCMAKE_INSTALL_LIBDIR=. \
+            -DBUILD_SHARED_LIBS=OFF \
+            -DBUILD_CURL_EXE=OFF \
+            -DBUILD_TESTING=OFF \
+            -DPICKY_COMPILER=OFF \
+            -DENABLE_THREADED_RESOLVER=OFF \
+            -DCMAKE_USE_SECTRANSP=ON \
+            -DCMAKE_USE_OPENSSL=OFF \
+            -DCURL_DISABLE_LDAP=ON \
+            -DCURL_DISABLE_LDAPS=ON \
+            -DCURL_DISABLE_TELNET=ON \
+            -DCURL_DISABLE_TFTP=ON \
+            -DCURL_DISABLE_DICT=ON \
+            -DCURL_DISABLE_FILE=ON \
+            -DCURL_DISABLE_FTP=ON \
+            -DCURL_DISABLE_RTSP=ON \
+            -DCURL_DISABLE_POP3=ON \
+            -DCURL_DISABLE_IMAP=ON \
+            -DCURL_DISABLE_SMTP=ON \
+            -DCURL_DISABLE_GOPHER=ON \
+            -DCURL_DISABLE_MQTT=ON \
+            -DCURL_DISABLE_SMB=ON \
+            -DCURL_DISABLE_PROXY=OFF \
+            -DCURL_ZLIB=OFF \
             -DCMAKE_POLICY_VERSION_MINIMUM=3.5
           cmake --build build/curl-ios --config Release --target install --parallel
           test -s "$GITHUB_WORKSPACE/lib/ios/aarch64/libcurl.a"
