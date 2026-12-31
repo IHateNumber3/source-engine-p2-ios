@@ -87,8 +87,7 @@ jobs:
             -DPNG_HARDWARE_OPTIMIZATIONS=OFF \
             -DCMAKE_POLICY_VERSION_MINIMUM=3.5
           cmake --build build/libpng-ios --config Release --target install --parallel
-          cp "$GITHUB_WORKSPACE/lib/ios/aarch64/libpng16.a" "$GITHUB_WORKSPACE/lib/ios/aarch64/libpng.a"
-          test -s "$GITHUB_WORKSPACE/lib/ios/aarch64/libpng.a"
+           test -s "$GITHUB_WORKSPACE/lib/ios/aarch64/libpng.a"
           ls -l "$GITHUB_WORKSPACE/lib/ios/aarch64/libpng.a"
 
       - name: Configure iOS build
