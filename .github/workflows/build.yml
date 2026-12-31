@@ -32,6 +32,23 @@ jobs:
             -DCMAKE_POLICY_VERSION_MINIMUM=3.5
           cmake --build build/freetype-ios --config Release --target install --parallel
 
+      - name: Build libjpeg for iOS arm64
+        run: |
+          cmake -S thirdparty/libjpeg -B build/libjpeg-ios \
+            -DCMAKE_SYSTEM_NAME=iOS \
+            -DCMAKE_OSX_SYSROOT=iphoneos \
+            -DCMAKE_OSX_ARCHITECTURES=arm64 \
+            -DCMAKE_OSX_DEPLOYMENT_TARGET=12.0 \
+            -DCMAKE_INSTALL_PREFIX="$GITHUB_WORKSPACE/lib/ios/aarch64" \
+            -DINSTALL_LIB=. \
+            -DINSTALL_INC=. \
+            -DBUILD_STATIC=ON \
+            -DBUILD_SHARED_LIBS=OFF \
+            -DBUILD_EXECUTABLES=OFF \
+            -DBUILD_TESTS=OFF \
+            -DCMAKE_POLICY_VERSION_MINIMUM=3.5
+          cmake --build build/libjpeg-ios --config Release --target install --parallel
+
       - name: Configure iOS build
         run: |
           ./waf configure --ios --tomt -T release --disable-warns || {
