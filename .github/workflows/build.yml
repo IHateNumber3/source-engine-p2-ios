@@ -1,12 +1,6 @@
 name: iOS Build
 
 on:
-  push:
-    branches:
-      - dxt-metal-rgba-fallback
-  pull_request:
-    branches:
-      - dxt-metal-rgba-fallback
   workflow_dispatch:
 
 jobs:
