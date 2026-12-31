@@ -21,11 +21,30 @@ jobs:
 
       - name: Configure iOS build
         run: |
-          ./waf configure --ios --tomt -T release --disable-warns
+          ./waf configure --ios --tomt -T release --disable-warns || {
+            status=$?
+            echo "::group::Waf configure.log"
+            if [ -f build/config.log ]; then
+              cat build/config.log
+            else
+              echo "build/config.log was not created"
+            fi
+            echo "::endgroup::"
+            exit "$status"
+          }
 
       - name: Compile iOS engine
         run: |
           ./waf build
+
+      - name: Upload configure diagnostics
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: portal2-ios-config-diagnostics
+          path: |
+            build/config.log
+          if-no-files-found: warn
 
       - name: Upload build output
         uses: actions/upload-artifact@v4
