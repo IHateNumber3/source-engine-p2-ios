@@ -66,6 +66,12 @@
 #define GLM_OPENGL_LOW_PERF_DEVICE_ID 2
 
 extern void GLMDebugPrintf( const char *pMsg, ... );
+#if defined(IOS) && IOS
+typedef void (APIENTRY *TomtGLDebugProc)(GLenum, GLenum, GLuint, GLenum, GLsizei, const GLchar *, GLvoid *);
+void TomtSetGLDebugOutputCallback( TomtGLDebugProc callback, GLvoid *userParam );
+void TomtSetGLDebugOutputControl( bool enabled, bool suppressLowOther );
+void TomtEmitGLDebugMessage( GLenum source, GLenum type, GLuint id, GLenum severity, const char *message );
+#endif
 
 extern uint g_nTotalDrawsOrClears, g_nTotalVBLockBytes, g_nTotalIBLockBytes;
 
