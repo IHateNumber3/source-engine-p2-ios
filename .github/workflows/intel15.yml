@@ -1,0 +1,515 @@
+name: iOS Build (macos 15 intel)
+
+on:
+  workflow_dispatch:
+    inputs:
+      run_dependency_link_smoke_test:
+        description: "Run the extra C link smoke test for iOS dependencies"
+        required: false
+        type: boolean
+        default: false
+      save_built_dependencies_to_repo:
+        description: "Commit the verified iOS ARM64 dependency libraries into this branch"
+        required: false
+        type: boolean
+        default: false
+
+permissions:
+  contents: write
+
+jobs:
+  build-ios-arm64:
+    name: Build iOS (arm64, Metal)
+    runs-on: macos-15-intel
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          submodules: recursive
+
+      - name: Patch IVP malloc headers for Apple SDKs
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          import re
+
+          root = Path("ivp")
+          if not root.is_dir():
+              raise SystemExit("IVP source directory is missing after submodule checkout")
+
+          patched = []
+          for path in root.rglob("*"):
+              if not path.is_file() or path.suffix.lower() not in {".h", ".hh", ".hpp", ".hxx", ".c", ".cc", ".cpp", ".cxx"}:
+                  continue
+              source = path.read_text(errors="surrogateescape")
+              updated, count = re.subn(
+                  r"(?m)^(\s*)#\s*include\s*<malloc\.h>\s*$",
+                  r"\1#if defined(__APPLE__)\n\1# include <malloc/malloc.h>\n\1#else\n\1# include <malloc.h>\n\1#endif",
+                  source,
+              )
+              if count:
+                  path.write_text(updated, errors="surrogateescape")
+                  patched.append(f"{path} ({count})")
+
+          matrix = root / "ivp_intern/ivp_great_matrix.cxx"
+          if matrix.is_file():
+              source = matrix.read_text()
+              old = "#if defined(LINUX) || defined(SUN) || (__MWERKS__ && __POWERPC__)"
+              new = "#if defined(LINUX) || defined(SUN) || defined(__APPLE__) || (__MWERKS__ && __POWERPC__)"
+              if new not in source:
+                  if old not in source:
+                      raise SystemExit("Expected IVP alloca.h platform guard was not found")
+                  matrix.write_text(source.replace(old, new, 1))
+                  patched.append(f"{matrix} (Apple alloca.h guard)")
+          else:
+              raise SystemExit("IVP matrix source file is missing")
+
+          print("Apple-compatible IVP malloc headers:")
+          for item in patched:
+              print(f"  {item}")
+          if not patched:
+              print("No standalone malloc.h includes needed patching; existing guarded headers are retained.")
+          PY
+
+      - name: Select Xcode
+        run: |
+          sudo xcode-select -s /Applications/Xcode.app/Contents/Developer
+          xcodebuild -version
+          xcrun --sdk iphoneos --show-sdk-version
+
+      - name: Check repository dependency cache
+        id: dependency_cache
+        run: |
+          PREFIX="$GITHUB_WORKSPACE/ios-dependencies/aarch64"
+          DEST="$GITHUB_WORKSPACE/lib/ios/aarch64"
+          libraries="libSDL2.a libfreetype.a libjpeg.a libpng.a libcurl.a libavformat.a libavcodec.a libavutil.a libswresample.a"
+          available=true
+
+          for library in $libraries; do
+            if [ ! -s "$PREFIX/$library" ]; then
+              echo "Dependency cache miss: $library is absent"
+              available=false
+              break
+            fi
+            if ! xcrun lipo "$PREFIX/$library" -verify_arch arm64 >/dev/null 2>&1; then
+              echo "Dependency cache miss: $library is not a valid arm64 archive"
+              available=false
+              break
+            fi
+          done
+
+          for metadata in libavformat.pc libavcodec.pc libavutil.pc libswresample.pc; do
+            if [ ! -s "$PREFIX/pkgconfig/$metadata" ]; then
+              echo "Dependency cache miss: pkgconfig/$metadata is absent"
+              available=false
+              break
+            fi
+          done
+
+          echo "available=$available" >> "$GITHUB_OUTPUT"
+          if [ "$available" = true ]; then
+            echo "Restoring verified iOS ARM64 dependencies from the main repository."
+            mkdir -p "$DEST"
+            rsync -a "$PREFIX/" "$DEST/"
+          else
+            echo "Repository dependency cache is incomplete; building all dependencies."
+          fi
+
+      - name: Fix libpng legacy Apple platform detection
+        if: steps.dependency_cache.outputs.available != 'true'
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+
+          path = Path("thirdparty/libpng/pngpriv.h")
+          source = path.read_text()
+          old = "defined(THINK_C) || defined(__SC__) || defined(TARGET_OS_MAC)"
+          new = "defined(THINK_C) || defined(__SC__) || (defined(TARGET_OS_MAC) && !defined(__APPLE__))"
+
+          if old not in source:
+              raise SystemExit("Expected legacy libpng TARGET_OS_MAC condition was not found")
+          path.write_text(source.replace(old, new, 1))
+          print("Patched libpng to use math.h on modern Apple platforms")
+          PY
+
+      - name: Build FreeType for iOS arm64
+        if: steps.dependency_cache.outputs.available != 'true'
+        run: |
+          cmake -S thirdparty/freetype -B build/freetype-ios \
+            -DCMAKE_SYSTEM_NAME=iOS \
+            -DCMAKE_OSX_SYSROOT=iphoneos \
+            -DCMAKE_OSX_ARCHITECTURES=arm64 \
+            -DCMAKE_OSX_DEPLOYMENT_TARGET=12.0 \
+            -DCMAKE_INSTALL_PREFIX="$GITHUB_WORKSPACE/lib/ios/aarch64" \
+            -DCMAKE_INSTALL_LIBDIR=. \
+            -DBUILD_SHARED_LIBS=OFF \
+            -DCMAKE_POLICY_VERSION_MINIMUM=3.5
+          cmake --build build/freetype-ios --config Release --target install --parallel
+
+      - name: Build libjpeg for iOS arm64
+        if: steps.dependency_cache.outputs.available != 'true'
+        run: |
+          cmake -S thirdparty/libjpeg -B build/libjpeg-ios \
+            -DCMAKE_SYSTEM_NAME=iOS \
+            -DCMAKE_OSX_SYSROOT=iphoneos \
+            -DCMAKE_OSX_ARCHITECTURES=arm64 \
+            -DCMAKE_OSX_DEPLOYMENT_TARGET=12.0 \
+            -DCMAKE_INSTALL_PREFIX="$GITHUB_WORKSPACE/lib/ios/aarch64" \
+            -DINSTALL_LIB=. \
+            -DINSTALL_INC=. \
+            -DBUILD_STATIC=ON \
+            -DBUILD_SHARED_LIBS=OFF \
+            -DBUILD_EXECUTABLES=OFF \
+            -DBUILD_TESTS=OFF \
+            -DCMAKE_POLICY_VERSION_MINIMUM=3.5
+          cmake --build build/libjpeg-ios --config Release --target install --parallel
+          mkdir -p "$GITHUB_WORKSPACE/lib/ios/aarch64"
+          cp "$GITHUB_WORKSPACE/libjpeg.a" "$GITHUB_WORKSPACE/lib/ios/aarch64/libjpeg.a"
+          cp "$GITHUB_WORKSPACE"/j{error,morecfg,peglib,config}.h "$GITHUB_WORKSPACE/lib/ios/aarch64/"
+          test -s "$GITHUB_WORKSPACE/lib/ios/aarch64/libjpeg.a"
+          ls -l "$GITHUB_WORKSPACE/lib/ios/aarch64/libjpeg.a"
+
+      - name: Build libpng for iOS arm64
+        if: steps.dependency_cache.outputs.available != 'true'
+        run: |
+          cmake -S thirdparty/libpng -B build/libpng-ios \
+            -DCMAKE_SYSTEM_NAME=iOS \
+            -DCMAKE_OSX_SYSROOT=iphoneos \
+            -DCMAKE_OSX_ARCHITECTURES=arm64 \
+            -DCMAKE_OSX_DEPLOYMENT_TARGET=12.0 \
+            -DCMAKE_INSTALL_PREFIX="$GITHUB_WORKSPACE/lib/ios/aarch64" \
+            -DCMAKE_INSTALL_LIBDIR=. \
+            -DCMAKE_INSTALL_INCLUDEDIR=. \
+            -DPNG_SHARED=OFF \
+            -DPNG_STATIC=ON \
+            -DPNG_EXECUTABLES=OFF \
+            -DPNG_TESTS=OFF \
+            -DPNG_HARDWARE_OPTIMIZATIONS=OFF \
+            -DCMAKE_POLICY_VERSION_MINIMUM=3.5
+          cmake --build build/libpng-ios --config Release --target install --parallel
+           test -s "$GITHUB_WORKSPACE/lib/ios/aarch64/libpng.a"
+          ls -l "$GITHUB_WORKSPACE/lib/ios/aarch64/libpng.a"
+
+      - name: Build libcurl for iOS arm64
+        if: steps.dependency_cache.outputs.available != 'true'
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+
+          path = Path("thirdparty/curl/CMakeLists.txt")
+          source = path.read_text()
+          old = 'if(${CMAKE_SYSTEM_NAME} MATCHES "Darwin")'
+          if old not in source:
+              raise SystemExit("Expected curl Apple-framework condition was not found")
+          path.write_text(source.replace(old, "if(APPLE)"))
+          print("Enabled Apple framework detection for iOS in libcurl")
+          PY
+          cmake -S thirdparty/curl -B build/curl-ios \
+            -DCMAKE_SYSTEM_NAME=iOS \
+            -DCMAKE_OSX_SYSROOT=iphoneos \
+            -DCMAKE_OSX_ARCHITECTURES=arm64 \
+            -DCMAKE_OSX_DEPLOYMENT_TARGET=12.0 \
+            -DCMAKE_INSTALL_PREFIX="$GITHUB_WORKSPACE/lib/ios/aarch64" \
+            -DCMAKE_INSTALL_LIBDIR=. \
+            -DBUILD_SHARED_LIBS=OFF \
+            -DBUILD_CURL_EXE=OFF \
+            -DBUILD_TESTING=OFF \
+            -DPICKY_COMPILER=OFF \
+            -DENABLE_THREADED_RESOLVER=OFF \
+            -DHAVE_POLL_FINE=OFF \
+            -DCMAKE_USE_SECTRANSP=ON \
+            -DCMAKE_USE_OPENSSL=OFF \
+            -DCURL_DISABLE_LDAP=ON \
+            -DCURL_DISABLE_LDAPS=ON \
+            -DCURL_DISABLE_TELNET=ON \
+            -DCURL_DISABLE_TFTP=ON \
+            -DCURL_DISABLE_DICT=ON \
+            -DCURL_DISABLE_FILE=ON \
+            -DCURL_DISABLE_FTP=ON \
+            -DCURL_DISABLE_RTSP=ON \
+            -DCURL_DISABLE_POP3=ON \
+            -DCURL_DISABLE_IMAP=ON \
+            -DCURL_DISABLE_SMTP=ON \
+            -DCURL_DISABLE_GOPHER=ON \
+            -DCURL_DISABLE_MQTT=ON \
+            -DCURL_DISABLE_SMB=ON \
+            -DCURL_DISABLE_PROXY=OFF \
+            -DCURL_ZLIB=OFF \
+            -DCMAKE_POLICY_VERSION_MINIMUM=3.5
+          cmake --build build/curl-ios --config Release --target install --parallel
+          test -s "$GITHUB_WORKSPACE/lib/ios/aarch64/libcurl.a"
+          ls -l "$GITHUB_WORKSPACE/lib/ios/aarch64/libcurl.a"
+
+      - name: Build SDL2 for iOS arm64
+        if: steps.dependency_cache.outputs.available != 'true'
+        run: |
+          PREFIX="$GITHUB_WORKSPACE/lib/ios/aarch64"
+          python3 - <<'PY'
+          from pathlib import Path
+          path = Path("thirdparty/SDL-src/CMakeLists.txt")
+          source = path.read_text()
+          import re
+          source, count = re.subn(r"(?ms)^  check_c_compiler_flag\(-Wdeclaration-after-statement.*?^  endif\(\)\n", "", source, count=1)
+          if count != 1:
+              raise SystemExit("SDL2 declaration-after-statement warning block not found")
+          path.write_text(source)
+          print("Removed SDL2 CMake logic that promotes declaration warnings to errors")
+          PY
+          cmake -S thirdparty/SDL-src -B build/sdl2-ios \
+            -DCMAKE_SYSTEM_NAME=iOS \
+            -DCMAKE_OSX_SYSROOT=iphoneos \
+            -DCMAKE_OSX_ARCHITECTURES=arm64 \
+            -DCMAKE_OSX_DEPLOYMENT_TARGET=12.0 \
+            -DCMAKE_INSTALL_PREFIX="$PREFIX" \
+            -DCMAKE_INSTALL_LIBDIR=. \
+            -DCMAKE_C_FLAGS="-Wno-error=declaration-after-statement" \
+            -DCMAKE_OBJC_FLAGS="-Wno-error=declaration-after-statement" \
+            -DBUILD_SHARED_LIBS=OFF \
+            -DSDL_SHARED=OFF \
+            -DSDL_STATIC=ON \
+            -DSDL_STATIC_PIC=ON \
+            -DSDL_TEST=OFF \
+            -DVIDEO_VULKAN=OFF \
+            -DSDL_LOADSO=OFF \
+            -DCMAKE_POLICY_VERSION_MINIMUM=3.5
+          cmake --build build/sdl2-ios --config Release --target install --parallel
+          test -s "$PREFIX/libSDL2.a"
+          xcrun lipo "$PREFIX/libSDL2.a" -verify_arch arm64
+
+      - name: Build FFmpeg for iOS arm64
+        if: steps.dependency_cache.outputs.available != 'true'
+        run: |
+          git clone --depth 1 --branch n7.1.1 https://github.com/FFmpeg/FFmpeg.git build/ffmpeg-src
+          test "$(git -C build/ffmpeg-src rev-parse HEAD)" = "db69d06eeeab4f46da15030a80d539efb4503ca8"
+          cd build/ffmpeg-src
+
+          PREFIX="$GITHUB_WORKSPACE/lib/ios/aarch64"
+          SDK="$(xcrun --sdk iphoneos --show-sdk-path)"
+          CC="$(xcrun --sdk iphoneos -f clang)"
+          AR="$(xcrun --sdk iphoneos -f ar)"
+          RANLIB="$(xcrun --sdk iphoneos -f ranlib)"
+          NM="$(xcrun --sdk iphoneos -f nm)"
+          mkdir -p "$RUNNER_TEMP/empty-pkgconfig"
+          export PKG_CONFIG_LIBDIR="$RUNNER_TEMP/empty-pkgconfig"
+
+          ./configure \
+            --prefix="$PREFIX" \
+            --libdir="$PREFIX" \
+            --incdir="$PREFIX/include" \
+            --pkgconfigdir="$PREFIX/pkgconfig" \
+            --target-os=darwin \
+            --arch=arm64 \
+            --enable-cross-compile \
+            --sysroot="$SDK" \
+            --cc="$CC" \
+            --ar="$AR" \
+            --ranlib="$RANLIB" \
+            --nm="$NM" \
+            --extra-cflags="-arch arm64 -isysroot $SDK -miphoneos-version-min=12.0" \
+            --extra-ldflags="-arch arm64 -isysroot $SDK -miphoneos-version-min=12.0" \
+            --enable-static \
+            --enable-pic \
+            --disable-programs \
+            --disable-doc \
+            --disable-debug \
+            --disable-network \
+            --disable-sdl2 \
+            --disable-securetransport \
+            --disable-metal \
+            --disable-videotoolbox \
+            --disable-audiotoolbox \
+            --disable-lzma \
+            --enable-pthreads \
+            --disable-iconv \
+            --disable-appkit \
+            --disable-avfoundation \
+            --disable-coreimage \
+            --disable-avdevice \
+            --disable-avfilter \
+            --disable-swscale
+
+          grep -q '^CONFIG_BZLIB=yes$' ffbuild/config.mak
+          grep -q '^CONFIG_ZLIB=yes$' ffbuild/config.mak
+          grep -q '^CONFIG_BINK_DEMUXER=yes$' ffbuild/config.mak
+          grep -q '^CONFIG_BINK_DECODER=yes$' ffbuild/config.mak
+          grep -q '^CONFIG_BINKAUDIO_DCT_DECODER=yes$' ffbuild/config.mak
+          grep -q '^CONFIG_BINKAUDIO_RDFT_DECODER=yes$' ffbuild/config.mak
+
+          make -j"$(sysctl -n hw.ncpu)"
+          make install
+
+          for library in libavformat.a libavcodec.a libavutil.a libswresample.a; do
+            test -s "$PREFIX/$library"
+            xcrun lipo "$PREFIX/$library" -verify_arch arm64
+          done
+
+          PKG_CONFIG_LIBDIR="$PREFIX/pkgconfig" pkg-config --static --modversion \
+            libavformat libavcodec libswresample libavutil
+
+      - name: Verify iOS dependency archives
+        run: |
+          PREFIX="$GITHUB_WORKSPACE/lib/ios/aarch64"
+
+          for library in libSDL2.a libfreetype.a libjpeg.a libpng.a libcurl.a \
+            libavformat.a libavcodec.a libavutil.a libswresample.a; do
+            test -s "$PREFIX/$library"
+            xcrun lipo "$PREFIX/$library" -verify_arch arm64
+            ls -lh "$PREFIX/$library"
+          done
+
+      - name: Save verified iOS dependencies to repository
+        if: ${{ inputs.save_built_dependencies_to_repo }}
+        run: |
+          SOURCE="lib/ios/aarch64"
+          DEST="ios-dependencies/aarch64"
+          test -d "$SOURCE"
+
+          mkdir -p "$DEST"
+          rsync -a --delete "$SOURCE/" "$DEST/"
+
+          # GitHub rejects individual Git blobs larger than 100 MiB.
+          oversized="$(find "$DEST" -type f -size +95M -print)"
+          if [ -n "$oversized" ]; then
+            echo "::error::A dependency file is too large for a normal Git commit. Use Git LFS or a release asset instead."
+            printf '%s\\n' "$oversized"
+            exit 1
+          fi
+
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -f "$DEST"
+
+          if git diff --cached --quiet; then
+            echo "No dependency changes to commit."
+            exit 0
+          fi
+
+          git commit -m "Save verified iOS ARM64 dependencies"
+          git push origin "HEAD:$GITHUB_REF_NAME"
+
+      - name: Link-test iOS dependencies
+        if: ${{ inputs.run_dependency_link_smoke_test }}
+        run: |
+          PREFIX="$GITHUB_WORKSPACE/lib/ios/aarch64"
+          SDK="$(xcrun --sdk iphoneos --show-sdk-path)"
+          export PKG_CONFIG_PATH="$PREFIX/pkgconfig"
+          export PKG_CONFIG_LIBDIR="$PREFIX/pkgconfig"
+
+          cat > "$RUNNER_TEMP/ios-dependency-smoke.c" <<'EOF'
+          #include <ft2build.h>
+          #include FT_FREETYPE_H
+          #include <stdio.h>
+          #include <jpeglib.h>
+          #include <png.h>
+          #include <curl/curl.h>
+          #include <SDL.h>
+          #include <zlib.h>
+          #include <bzlib.h>
+          #include <libavformat/avformat.h>
+          #include <libavcodec/avcodec.h>
+          #include <libavutil/avutil.h>
+          #include <libswresample/swresample.h>
+
+          int main(void) {
+            FT_Library ft = 0;
+            if (FT_Init_FreeType(&ft) != 0) return 1;
+            FT_Done_FreeType(ft);
+
+            struct jpeg_error_mgr jpeg_error;
+            if (!jpeg_std_error(&jpeg_error)) return 2;
+            if (png_access_version_number() == 0) return 3;
+
+            SDL_version sdl_version;
+            SDL_GetVersion(&sdl_version);
+
+            CURL *curl = curl_easy_init();
+            if (!curl) return 4;
+            curl_easy_cleanup(curl);
+
+            if (!zlibVersion() || !BZ2_bzlibVersion()) return 5;
+            if (!avformat_version() || !avcodec_version() ||
+                !avutil_version() || !swresample_version()) return 6;
+            if (!av_find_input_format("bink")) return 7;
+            if (!avcodec_find_decoder(AV_CODEC_ID_BINKVIDEO) ||
+                !avcodec_find_decoder(AV_CODEC_ID_BINKAUDIO_DCT) ||
+                !avcodec_find_decoder(AV_CODEC_ID_BINKAUDIO_RDFT)) return 8;
+            return 0;
+          }
+          EOF
+
+          xcrun --sdk iphoneos clang \
+            -arch arm64 \
+            -isysroot "$SDK" \
+            -miphoneos-version-min=12.0 \
+            -Ithirdparty/freetype/include \
+            -Ithirdparty/curl/include \
+            -I"$PREFIX" \
+            -I"$PREFIX/include" \
+            -I"$PREFIX/include/freetype2" \
+            -I"$PREFIX/include/SDL2" \
+            "$RUNNER_TEMP/ios-dependency-smoke.c" \
+            -L"$PREFIX" \
+            -lSDL2 -lfreetype -ljpeg -lpng -lcurl \
+            $(pkg-config --static --cflags --libs libavformat libavcodec libswresample libavutil) \
+            -lz -lbz2 \
+            -ObjC \
+            -pthread \
+            -framework Security \
+            -framework CoreFoundation \
+            -framework CFNetwork \
+            -framework SystemConfiguration \
+            -framework Foundation \
+            -framework UIKit \
+            -framework CoreVideo \
+            -framework CoreGraphics \
+            -framework CoreAudio \
+            -framework AudioToolbox \
+            -framework AVFoundation \
+            -framework CoreBluetooth \
+            -framework CoreMotion \
+            -framework GameController \
+            -framework OpenGLES \
+            -framework OpenAL \
+            -framework Metal \
+            -framework QuartzCore \
+            -weak_framework CoreHaptics \
+            -o "$RUNNER_TEMP/ios-dependency-smoke"
+
+          echo "All iOS ARM64 dependency archives and headers passed the link smoke test."
+
+      - name: Configure iOS build
+        run: |
+          export PKG_CONFIG_PATH="$GITHUB_WORKSPACE/lib/ios/aarch64/pkgconfig"
+          export PKG_CONFIG_LIBDIR="$GITHUB_WORKSPACE/lib/ios/aarch64/pkgconfig"
+          ./waf configure --ios --tomt --use-sdl=1 -T release --disable-warns || {
+            status=$?
+            echo "::group::Waf configure.log"
+            if [ -f build/config.log ]; then
+              cat build/config.log
+            else
+              echo "build/config.log was not created"
+            fi
+            echo "::endgroup::"
+            exit "$status"
+          }
+
+      - name: Compile iOS engine
+        run: |
+          ./waf build
+
+      - name: Upload configure diagnostics
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: portal2-ios-config-diagnostics
+          path: |
+            build/config.log
+          if-no-files-found: warn
+
+      - name: Upload build output
+        uses: actions/upload-artifact@v4
+        with:
+          name: portal2-ios-arm64-engine
+          path: |
+            build/
+          if-no-files-found: error
