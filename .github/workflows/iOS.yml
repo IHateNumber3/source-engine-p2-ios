@@ -27,31 +27,35 @@ jobs:
         with:
           submodules: recursive
 
-      - name: Patch Havana allocator header for Apple SDKs
+      - name: Patch IVP malloc headers for Apple SDKs
         run: |
           python3 - <<'PY'
           from pathlib import Path
+          import re
 
-          path = Path("ivp/ivp_utility/ivu_types.hxx")
-          source = path.read_text()
-          old = """#   ifdef OSX
-          #       include <malloc/malloc.h>
-          #   else
-          #       include <malloc.h>
-          #   endif"""
-          new = """#   if defined(OSX) || defined(__APPLE__)
-          #       include <malloc/malloc.h>
-          #   else
-          #       include <malloc.h>
-          #   endif"""
+          root = Path("ivp")
+          if not root.is_dir():
+              raise SystemExit("IVP source directory is missing after submodule checkout")
 
-          if new in source:
-              print("Havana allocator header already supports Apple SDKs")
-          elif old in source:
-              path.write_text(source.replace(old, new, 1))
-              print("Patched Havana allocator header for macOS/iOS")
-          else:
-              raise SystemExit("Expected Havana malloc.h platform guard was not found")
+          patched = []
+          for path in root.rglob("*"):
+              if not path.is_file() or path.suffix.lower() not in {".h", ".hh", ".hpp", ".hxx", ".c", ".cc", ".cpp", ".cxx"}:
+                  continue
+              source = path.read_text(errors="surrogateescape")
+              updated, count = re.subn(
+                  r"(?m)^(\s*)#\s*include\s*<malloc\.h>\s*$",
+                  r"\1#if defined(__APPLE__)\n\1# include <malloc/malloc.h>\n\1#else\n\1# include <malloc.h>\n\1#endif",
+                  source,
+              )
+              if count:
+                  path.write_text(updated, errors="surrogateescape")
+                  patched.append(f"{path} ({count})")
+
+          print("Apple-compatible IVP malloc headers:")
+          for item in patched:
+              print(f"  {item}")
+          if not patched:
+              print("No standalone malloc.h includes needed patching; existing guarded headers are retained.")
           PY
 
       - name: Select Xcode
