@@ -1307,6 +1307,10 @@ void CGLMTex::WriteTexels( GLMTexLockDesc *desc, bool writeWholeSlice, bool noDa
 		// force non srgb flavor - experiment to make ATI r600 happy on 10.5.8 (maybe x1600 too!)
 		intformat = format->m_glIntFormat;
 	}
+	// The command-line override above selects the original BC format. On devices
+	// without BC support, keep the Metal allocation in the decoded RGBA8 format.
+	if ( dxtFallback )
+		intformat = MTL::PixelFormatRGBA8Unorm;
 	
 	Assert( intformat != 0 );
 	
