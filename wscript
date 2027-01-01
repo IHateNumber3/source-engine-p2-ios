@@ -434,6 +434,9 @@ def check_deps(conf):
 			conf.env.FRAMEWORK_UIKIT = "UIKit"
 			conf.env.FRAMEWORK_CFNETWORK = "CFNetwork"
 			conf.env.FRAMEWORK_SECURITY = "Security"
+			conf.env.FRAMEWORK_AVFOUNDATION = "AVFoundation"
+			conf.env.FRAMEWORK_OPENGL = "OpenGLES"
+			conf.env.LIB_OBJC = ["objc"]
 			conf.env.FRAMEWORK_SYSTEMCONFIGURATION = "SystemConfiguration"
 			conf.env.append_unique('LINKFLAGS', [
 				'-framework', 'Security',
