@@ -99,14 +99,6 @@ void CPersistentBuffer::Init( EGLMBufferType type,uint nSize )
 	m_nOffset	= 0;
 	m_type		= type;
 	
-	switch ( type )
-	{
-	case kGLMVertexBuffer:	m_buffGLTarget = GL_ARRAY_BUFFER_ARB; break;
-	case kGLMIndexBuffer:	m_buffGLTarget = GL_ELEMENT_ARRAY_BUFFER_ARB; break;
-
-	default: Assert( nSize == 0 );
-	}
-	
 	if ( m_nSize > 0 )
 	{
 		m_nHandle = g_pMetalRenderer->GenBuffer( m_nSize, MTL::ResourceStorageModeShared);
@@ -185,16 +177,6 @@ CGLMBuffer::CGLMBuffer( GLMContext *pCtx, EGLMBufferType type, uint size, uint o
 	m_type = type;
 	
 	m_bDynamic = ( options & GLMBufferOptionDynamic ) != 0;
-				
-	switch ( m_type )
-	{
-		case kGLMVertexBuffer:	m_buffMTTarget = GL_ARRAY_BUFFER_ARB; break;
-		case kGLMIndexBuffer:	m_buffMTTarget = GL_ELEMENT_ARRAY_BUFFER_ARB; break;
-		case kGLMUniformBuffer:	m_buffMTTarget = GL_UNIFORM_BUFFER_EXT; break;
-		case kGLMPixelBuffer:	m_buffMTTarget = GL_PIXEL_UNPACK_BUFFER_ARB; break;
-		
-		default: Assert(!"Unknown buffer type" ); DXABSTRACT_BREAK_ON_ERROR();
-	}
 				
 	m_nSize = size;
 	m_nActualSize = size;
