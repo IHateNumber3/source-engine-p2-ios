@@ -476,6 +476,7 @@ def check_deps(conf):
 		conf.check(lib='jpeg', uselib_store='JPEG', define_name='HAVE_JPEG')
 		conf.check(lib='png', uselib_store='PNG', define_name='HAVE_PNG')
 		conf.check(lib='curl', uselib_store='CURL', define_name='HAVE_CURL')
+		conf.check_cfg(package='sdl2', uselib_store='SDL2', args='--cflags --libs --static')
 		conf.check(lib='z', uselib_store='ZLIB', define_name='HAVE_ZLIB')
 		if not conf.env.TOGLES and not conf.env.MT:
 			conf.check(lib='gl4es', uselib_store='GL')
