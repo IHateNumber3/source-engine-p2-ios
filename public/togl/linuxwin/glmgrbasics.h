@@ -33,7 +33,11 @@
 #pragma once
 
 #ifdef USE_SDL
+#if defined(IOS) && IOS
+#include <SDL2/SDL_opengles2.h>
+#else
 #include <SDL2/SDL_opengl.h>
+#endif
 #endif
 
 #ifdef OSX
