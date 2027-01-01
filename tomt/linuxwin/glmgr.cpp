@@ -1894,7 +1894,7 @@ GLMContext::GLMContext( IDirect3DDevice9 *pDevice, GLMDisplayParams *params )
 #if defined(IOS) && IOS
 		TomtSetGLDebugOutputControl( true, true );
 		TomtSetGLDebugOutputCallback( GL_Debug_Output_Callback, nullptr );
-		GLMDebugPrintf( "GLMContext: Metal debug callback enabled!\\n" );
+		GLMDebugPrintf( "GLMContext: Metal debug callback enabled!\n" );
 #else
 		if ( gGL->m_bHave_GL_ARB_debug_output )
 		{
@@ -1902,7 +1902,7 @@ GLMContext::GLMContext( IDirect3DDevice9 *pDevice, GLMDisplayParams *params )
 			gGL->glDebugMessageControlARB(GL_DONT_CARE, GL_DONT_CARE, GL_DONT_CARE, 0, (const GLuint *)NULL, GL_TRUE);
 			gGL->glDebugMessageControlARB(GL_DEBUG_SOURCE_API_ARB, GL_DEBUG_TYPE_OTHER_ARB, GL_DEBUG_SEVERITY_LOW_ARB, 0, (const GLuint *)NULL, GL_FALSE);
 			gGL->glDebugMessageCallbackARB(GL_Debug_Output_Callback, (void*)NULL);
-			GLMDebugPrintf( "GLMContext::GLMContext: Debug output (gl_arb_debug_output) enabled!\\n" );
+			GLMDebugPrintf( "GLMContext::GLMContext: Debug output (gl_arb_debug_output) enabled!\n" );
 		}
 #endif
 	}
