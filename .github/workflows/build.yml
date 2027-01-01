@@ -142,6 +142,7 @@ jobs:
       - name: Build FFmpeg for iOS arm64
         run: |
           git clone --depth 1 --branch n7.1.1 https://github.com/FFmpeg/FFmpeg.git build/ffmpeg-src
+          test "$(git -C build/ffmpeg-src rev-parse HEAD)" = "db69d06eeeab4f46da15030a80d539efb4503ca8"
           cd build/ffmpeg-src
 
           PREFIX="$GITHUB_WORKSPACE/lib/ios/aarch64"
@@ -213,6 +214,7 @@ jobs:
           cat > "$RUNNER_TEMP/ios-dependency-smoke.c" <<'EOF'
           #include <ft2build.h>
           #include FT_FREETYPE_H
+          #include <stdio.h>
           #include <jpeglib.h>
           #include <png.h>
           #include <curl/curl.h>
