@@ -370,100 +370,11 @@ void CGLMProgram::Compile( EGLMProgramLang lang )
 		m_bTranslatedProgram = true;
 }
 
-// attributes which are general to both stages
-//	VP and FP:
-//	
-//	0x88A0         PROGRAM_INSTRUCTIONS_ARB                         VP  FP
-//	0x88A1         MAX_PROGRAM_INSTRUCTIONS_ARB                     VP  FP
-//	0x88A2         PROGRAM_NATIVE_INSTRUCTIONS_ARB                  VP  FP
-//	0x88A3         MAX_PROGRAM_NATIVE_INSTRUCTIONS_ARB              VP  FP
-//	
-//	0x88A4         PROGRAM_TEMPORARIES_ARB                          VP  FP
-//	0x88A5         MAX_PROGRAM_TEMPORARIES_ARB                      VP  FP
-//	0x88A6         PROGRAM_NATIVE_TEMPORARIES_ARB                   VP  FP
-//	0x88A7         MAX_PROGRAM_NATIVE_TEMPORARIES_ARB               VP  FP
-//	
-//	0x88A8         PROGRAM_PARAMETERS_ARB                           VP  FP
-//	0x88A9         MAX_PROGRAM_PARAMETERS_ARB                       VP  FP
-//	0x88AA         PROGRAM_NATIVE_PARAMETERS_ARB                    VP  FP
-//	0x88AB         MAX_PROGRAM_NATIVE_PARAMETERS_ARB                VP  FP
-//	
-//	0x88AC         PROGRAM_ATTRIBS_ARB                              VP  FP
-//	0x88AD         MAX_PROGRAM_ATTRIBS_ARB                          VP  FP
-//	0x88AE         PROGRAM_NATIVE_ATTRIBS_ARB                       VP  FP
-//	0x88AF         MAX_PROGRAM_NATIVE_ATTRIBS_ARB                   VP  FP
-//	
-//	0x88B4         MAX_PROGRAM_LOCAL_PARAMETERS_ARB                 VP  FP
-//	0x88B5         MAX_PROGRAM_ENV_PARAMETERS_ARB                   VP  FP
-//	0x88B6         PROGRAM_UNDER_NATIVE_LIMITS_ARB                  VP  FP
-//
-//	VP only:
-//	
-//	0x88B0         PROGRAM_ADDRESS_REGISTERS_ARB                    VP
-//	0x88B1         MAX_PROGRAM_ADDRESS_REGISTERS_ARB                VP
-//	0x88B2         PROGRAM_NATIVE_ADDRESS_REGISTERS_ARB             VP
-//	0x88B3         MAX_PROGRAM_NATIVE_ADDRESS_REGISTERS_ARB         VP
-//	
-//	FP only:
-//	
-//	0x8805         PROGRAM_ALU_INSTRUCTIONS_ARB                         FP
-//	0x880B         MAX_PROGRAM_ALU_INSTRUCTIONS_ARB                     FP
-//	0x8808         PROGRAM_NATIVE_ALU_INSTRUCTIONS_ARB                  FP
-//	0x880E         MAX_PROGRAM_NATIVE_ALU_INSTRUCTIONS_ARB              FP
+// The old ARB program-limit table described hardware assembly programs.
+// ToMT compiles translated shaders to MSL, so those GL queries do not exist
+// on the Metal backend and are intentionally not part of this implementation.
 
-//	0x8806         PROGRAM_TEX_INSTRUCTIONS_ARB                         FP
-//	0x880C         MAX_PROGRAM_TEX_INSTRUCTIONS_ARB                     FP
-//	0x8809         PROGRAM_NATIVE_TEX_INSTRUCTIONS_ARB                  FP
-//	0x880F         MAX_PROGRAM_NATIVE_TEX_INSTRUCTIONS_ARB              FP
 
-//	0x8807         PROGRAM_TEX_INDIRECTIONS_ARB                         FP
-//	0x880D         MAX_PROGRAM_TEX_INDIRECTIONS_ARB                     FP
-//	0x880A         PROGRAM_NATIVE_TEX_INDIRECTIONS_ARB                  FP
-//	0x8810         MAX_PROGRAM_NATIVE_TEX_INDIRECTIONS_ARB              FP
-
-struct GLMShaderLimitDesc
-{
-	GLenum	m_valueEnum;
-	GLenum	m_limitEnum;
-	const char	*m_debugName;
-	char	m_flags;
-	// m_flags - 0x01 for VP, 0x02 for FP, or set both if applicable to both
-};
-
-// macro to help make the table of what to check
-#ifndef	LMD
-#define	LMD( val, flags )	{ GL_PROGRAM_##val##_ARB, GL_MAX_PROGRAM_##val##_ARB, #val, flags }
-#else
-#error you need to use a different name for this macro.
-#endif
-
-GLMShaderLimitDesc	g_glmShaderLimitDescs[] = 
-{
-	// VP and FP..
-	LMD( INSTRUCTIONS,				3 ),
-	LMD( NATIVE_INSTRUCTIONS,		3 ),
-	LMD( NATIVE_TEMPORARIES,		3 ),
-	LMD( PARAMETERS,				3 ),
-	LMD( NATIVE_PARAMETERS,			3 ),
-	LMD( ATTRIBS,					3 ),
-	LMD( NATIVE_ATTRIBS,			3 ),
-
-	// VP only..
-	LMD( ADDRESS_REGISTERS,			1 ),
-	LMD( NATIVE_ADDRESS_REGISTERS,	1 ),
-
-	// FP only..
-	LMD( ALU_INSTRUCTIONS,			2 ),
-	LMD( NATIVE_ALU_INSTRUCTIONS,	2 ),
-	LMD( TEX_INSTRUCTIONS,			2 ),
-	LMD( NATIVE_TEX_INSTRUCTIONS,	2 ),
-	LMD( TEX_INDIRECTIONS,			2 ),
-	LMD( NATIVE_TEX_INDIRECTIONS,	2 ),
-	
-	{ 0, 0, NULL, 0 }
-};
-
-#undef LMD
 
 void	CGLMProgram::LogSlow( EGLMProgramLang lang )
 {
