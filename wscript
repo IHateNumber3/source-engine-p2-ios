@@ -441,6 +441,7 @@ def check_deps(conf):
 			conf.env.append_unique('LINKFLAGS', [
 				'-framework', 'Security',
 				'-framework', 'CoreFoundation',
+				'-framework', 'CFNetwork',
 				'-framework', 'SystemConfiguration'
 			])
 			conf.env.FRAMEWORK_QUARTZCORE = "QuartzCore"
