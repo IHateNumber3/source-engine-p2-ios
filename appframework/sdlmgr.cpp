@@ -14,7 +14,11 @@
 #endif
 #ifdef USE_SDL
 #include <SDL2/SDL.h>
+#if defined(IOS) && IOS
+#include <SDL2/SDL_opengles2.h>
+#else
 #include <SDL2/SDL_opengl.h>
+#endif
 #endif
 
 #include "appframework/ilaunchermgr.h"
