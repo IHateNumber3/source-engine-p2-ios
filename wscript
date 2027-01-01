@@ -471,7 +471,7 @@ def check_deps(conf):
 		conf.check(lib='png', uselib_store='PNG', define_name='HAVE_PNG')
 		conf.check(lib='curl', uselib_store='CURL', define_name='HAVE_CURL')
 		conf.check(lib='z', uselib_store='ZLIB', define_name='HAVE_ZLIB')
-		if not conf.env.TOGLES:
+		if not conf.env.TOGLES and not conf.env.MT:
 			conf.check(lib='gl4es', uselib_store='GL')
 		conf.env.FRAMEWORK_OPENAL = "OpenAL"
 		conf.check(framework='CoreFoundation', uselib_store='COREFOUNDATION', msg='Checking for CoreFoundation')
