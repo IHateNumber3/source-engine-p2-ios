@@ -46,6 +46,39 @@ typedef char GLcharARB;
 typedef GLsizeiptr GLsizeiptrARB;
 typedef double GLclampd;
 typedef double GLdouble;
+
+// Desktop/ARB enum names referenced by the shared TOGL headers but omitted
+// from the GLES2 SDK headers. Keep the standard token values for compilation.
+#ifndef GL_HALF_FLOAT
+#define GL_HALF_FLOAT 0x8D61
+#endif
+#ifndef GL_FRAMEBUFFER_EXT
+#define GL_FRAMEBUFFER_EXT 0x8D40
+#endif
+#ifndef GL_ARRAY_BUFFER_ARB
+#define GL_ARRAY_BUFFER_ARB 0x8892
+#endif
+#ifndef GL_FILL
+#define GL_FILL 0x1B02
+#endif
+#ifndef GL_POINT
+#define GL_POINT 0x1B00
+#endif
+#ifndef GL_LINE
+#define GL_LINE 0x1B01
+#endif
+#ifndef GL_MIN
+#define GL_MIN 0x8007
+#endif
+#ifndef GL_MAX
+#define GL_MAX 0x8008
+#endif
+#ifndef GL_INCR_WRAP_EXT
+#define GL_INCR_WRAP_EXT 0x8507
+#endif
+#ifndef GL_DECR_WRAP_EXT
+#define GL_DECR_WRAP_EXT 0x8508
+#endif
 #else
 #include <SDL2/SDL_opengl.h>
 #endif
