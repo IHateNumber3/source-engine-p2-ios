@@ -27,6 +27,33 @@ jobs:
         with:
           submodules: recursive
 
+      - name: Patch Havana allocator header for Apple SDKs
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+
+          path = Path("ivp/ivp_utility/ivu_types.hxx")
+          source = path.read_text()
+          old = """#   ifdef OSX
+          #       include <malloc/malloc.h>
+          #   else
+          #       include <malloc.h>
+          #   endif"""
+          new = """#   if defined(OSX) || defined(__APPLE__)
+          #       include <malloc/malloc.h>
+          #   else
+          #       include <malloc.h>
+          #   endif"""
+
+          if new in source:
+              print("Havana allocator header already supports Apple SDKs")
+          elif old in source:
+              path.write_text(source.replace(old, new, 1))
+              print("Patched Havana allocator header for macOS/iOS")
+          else:
+              raise SystemExit("Expected Havana malloc.h platform guard was not found")
+          PY
+
       - name: Select Xcode
         run: |
           sudo xcode-select -s /Applications/Xcode.app/Contents/Developer
