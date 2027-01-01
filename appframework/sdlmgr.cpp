@@ -2407,7 +2407,9 @@ void CSDLMgr::DisplayedSize( uint &width, uint &height )
 	SDLAPP_FUNC;
 
 	int w, h;
-	SDL_GetWindowSizeInPixels(m_Window, &w, &h);
+	// SDL 2.x bundled with this iOS build predates SDL_GetWindowSizeInPixels.
+	// SDL_GetWindowSize is the available cross-platform fallback.
+	SDL_GetWindowSize(m_Window, &w, &h);
 	width = (uint) w;
 	height = (uint) h;
 }
