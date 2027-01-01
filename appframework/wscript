@@ -57,7 +57,7 @@ def build(bld):
 	if bld.env.DEST_OS == 'darwin' and not bld.env.IOS:
 		libs += ['FOUNDATION', 'APPKIT', 'IOKIT']
 	elif bld.env.IOS:
-		libs += ['FOUNDATION', 'UIKIT', 'IOKIT', 'OPENGLES', 'COREGRAPHICS']
+		libs += ['FOUNDATION', 'UIKIT', 'OPENGLES', 'COREGRAPHICS']
 
 	if bld.env.MT:
 		libs += ['METAL', 'QUARTZCORE']
