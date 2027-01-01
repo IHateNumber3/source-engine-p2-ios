@@ -301,6 +301,8 @@ jobs:
             -framework CoreMotion \
             -framework GameController \
             -framework OpenGLES \
+            -framework Metal \
+            -framework QuartzCore \
             -weak_framework CoreHaptics \
             -o "$RUNNER_TEMP/ios-dependency-smoke"
 
