@@ -51,6 +51,19 @@ jobs:
                   path.write_text(updated, errors="surrogateescape")
                   patched.append(f"{path} ({count})")
 
+          matrix = root / "ivp_intern/ivp_great_matrix.cxx"
+          if matrix.is_file():
+              source = matrix.read_text()
+              old = "#if defined(LINUX) || defined(SUN) || (__MWERKS__ && __POWERPC__)"
+              new = "#if defined(LINUX) || defined(SUN) || defined(__APPLE__) || (__MWERKS__ && __POWERPC__)"
+              if new not in source:
+                  if old not in source:
+                      raise SystemExit("Expected IVP alloca.h platform guard was not found")
+                  matrix.write_text(source.replace(old, new, 1))
+                  patched.append(f"{matrix} (Apple alloca.h guard)")
+          else:
+              raise SystemExit("IVP matrix source file is missing")
+
           print("Apple-compatible IVP malloc headers:")
           for item in patched:
               print(f"  {item}")
