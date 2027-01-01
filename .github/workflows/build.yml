@@ -195,7 +195,7 @@ jobs:
           done
 
           PKG_CONFIG_LIBDIR="$PREFIX/pkgconfig" pkg-config --static --modversion \
-            libavformat libavcodec libavutil libswresample
+            libavformat libavcodec libswresample libavutil
 
       - name: Verify iOS dependency archives and link them
         run: |
@@ -257,7 +257,7 @@ jobs:
             "$RUNNER_TEMP/ios-dependency-smoke.c" \
             -L"$PREFIX" \
             -lfreetype -ljpeg -lpng -lcurl \
-            $(pkg-config --static --cflags --libs libavformat libavcodec libavutil libswresample) \
+            $(pkg-config --static --cflags --libs libavformat libavcodec libswresample libavutil) \
             -lz -lbz2 \
             -framework Security \
             -framework CoreFoundation \
