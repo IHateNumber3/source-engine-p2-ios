@@ -146,18 +146,12 @@ jobs:
           from pathlib import Path
           path = Path("thirdparty/SDL-src/CMakeLists.txt")
           source = path.read_text()
-          old = """  check_c_compiler_flag(-Wdeclaration-after-statement HAVE_GCC_WDECLARATION_AFTER_STATEMENT)
-          if(HAVE_GCC_WDECLARATION_AFTER_STATEMENT)
-            check_c_compiler_flag(-Werror=declaration-after-statement HAVE_GCC_WERROR_DECLARATION_AFTER_STATEMENT)
-            if(HAVE_GCC_WERROR_DECLARATION_AFTER_STATEMENT)
-              list(APPEND EXTRA_CFLAGS "-Werror=declaration-after-statement")
-            endif()
-            list(APPEND EXTRA_CFLAGS "-Wdeclaration-after-statement")
-          endif()
-          """
-          if old not in source:
+          import re
+          source, count = re.subn(r"(?ms)^  check_c_compiler_flag\(-Wdeclaration-after-statement.*?^  endif\(\)\n", "", source, count=1)
+          if count != 1:
               raise SystemExit("SDL2 declaration-after-statement warning block not found")
-          path.write_text(source.replace(old, "", 1))
+          path.write_text(source)
+          print("Removed SDL2 CMake logic that promotes declaration warnings to errors")
           print("Removed SDL2 CMake logic that promotes declaration warnings to errors")
           PY
           cmake -S thirdparty/SDL-src -B build/sdl2-ios \
