@@ -139,9 +139,134 @@ jobs:
           test -s "$GITHUB_WORKSPACE/lib/ios/aarch64/libcurl.a"
           ls -l "$GITHUB_WORKSPACE/lib/ios/aarch64/libcurl.a"
 
+      - name: Build FFmpeg for iOS arm64
+        run: |
+          git clone --depth 1 --branch n7.1.1 https://github.com/FFmpeg/FFmpeg.git build/ffmpeg-src
+          cd build/ffmpeg-src
+
+          PREFIX="$GITHUB_WORKSPACE/lib/ios/aarch64"
+          SDK="$(xcrun --sdk iphoneos --show-sdk-path)"
+          CC="$(xcrun --sdk iphoneos -f clang)"
+          AR="$(xcrun --sdk iphoneos -f ar)"
+          RANLIB="$(xcrun --sdk iphoneos -f ranlib)"
+          NM="$(xcrun --sdk iphoneos -f nm)"
+
+          ./configure \
+            --prefix="$PREFIX" \
+            --libdir="$PREFIX" \
+            --incdir="$PREFIX/include" \
+            --pkgconfigdir="$PREFIX/pkgconfig" \
+            --target-os=darwin \
+            --arch=arm64 \
+            --enable-cross-compile \
+            --sysroot="$SDK" \
+            --cc="$CC" \
+            --ar="$AR" \
+            --ranlib="$RANLIB" \
+            --nm="$NM" \
+            --extra-cflags="-arch arm64 -isysroot $SDK -miphoneos-version-min=12.0" \
+            --extra-ldflags="-arch arm64 -isysroot $SDK -miphoneos-version-min=12.0" \
+            --enable-static \
+            --disable-shared \
+            --enable-pic \
+            --disable-programs \
+            --disable-doc \
+            --disable-debug \
+            --disable-network \
+            --disable-autodetect \
+            --enable-bzlib \
+            --enable-zlib \
+            --enable-pthreads \
+            --disable-iconv \
+            --disable-appkit \
+            --disable-avfoundation \
+            --disable-coreimage \
+            --disable-avdevice \
+            --disable-avfilter \
+            --disable-swscale
+
+          make -j"$(sysctl -n hw.ncpu)"
+          make install
+
+          for library in libavformat.a libavcodec.a libavutil.a libswresample.a; do
+            test -s "$PREFIX/$library"
+            xcrun lipo -verify_arch arm64 "$PREFIX/$library"
+          done
+
+          PKG_CONFIG_LIBDIR="$PREFIX/pkgconfig" pkg-config --static --modversion \
+            libavformat libavcodec libavutil libswresample
+
+      - name: Verify iOS dependency archives and link them
+        run: |
+          PREFIX="$GITHUB_WORKSPACE/lib/ios/aarch64"
+          SDK="$(xcrun --sdk iphoneos --show-sdk-path)"
+          export PKG_CONFIG_PATH="$PREFIX/pkgconfig"
+          export PKG_CONFIG_LIBDIR="$PREFIX/pkgconfig"
+
+          for library in libfreetype.a libjpeg.a libpng.a libcurl.a \
+            libavformat.a libavcodec.a libavutil.a libswresample.a; do
+            test -s "$PREFIX/$library"
+            xcrun lipo -verify_arch arm64 "$PREFIX/$library"
+            ls -lh "$PREFIX/$library"
+          done
+
+          cat > "$RUNNER_TEMP/ios-dependency-smoke.c" <<'EOF'
+          #include <ft2build.h>
+          #include FT_FREETYPE_H
+          #include <jpeglib.h>
+          #include <png.h>
+          #include <curl/curl.h>
+          #include <zlib.h>
+          #include <bzlib.h>
+          #include <libavformat/avformat.h>
+          #include <libavcodec/avcodec.h>
+          #include <libavutil/avutil.h>
+          #include <libswresample/swresample.h>
+
+          int main(void) {
+            FT_Library ft = 0;
+            if (FT_Init_FreeType(&ft) != 0) return 1;
+            FT_Done_FreeType(ft);
+
+            struct jpeg_error_mgr jpeg_error;
+            if (!jpeg_std_error(&jpeg_error)) return 2;
+            if (png_access_version_number() == 0) return 3;
+
+            CURL *curl = curl_easy_init();
+            if (!curl) return 4;
+            curl_easy_cleanup(curl);
+
+            if (!zlibVersion() || !BZ2_bzlibVersion()) return 5;
+            if (!avformat_version() || !avcodec_version() ||
+                !avutil_version() || !swresample_version()) return 6;
+            return 0;
+          }
+          EOF
+
+          xcrun --sdk iphoneos clang \
+            -arch arm64 \
+            -isysroot "$SDK" \
+            -miphoneos-version-min=12.0 \
+            -Ithirdparty/freetype/include \
+            -Ithirdparty/curl/include \
+            -I"$PREFIX" \
+            -I"$PREFIX/include" \
+            -I"$PREFIX/include/freetype2" \
+            "$RUNNER_TEMP/ios-dependency-smoke.c" \
+            -L"$PREFIX" \
+            -lfreetype -ljpeg -lpng -lcurl \
+            $(pkg-config --static --cflags --libs libavformat libavcodec libavutil libswresample) \
+            -lz -lbz2 \
+            -framework Security \
+            -framework CoreFoundation \
+            -framework SystemConfiguration \
+            -o "$RUNNER_TEMP/ios-dependency-smoke"
+
+          echo "All iOS ARM64 dependency archives and headers passed the link smoke test."
+
       - name: Configure iOS build
         run: |
-          ./waf configure --ios --tomt -T release --disable-warns || {
+          export PKG_CONFIG_PATH="$GITHUB_WORKSPACE/lib/ios/aarch64/pkgconfig"\n          export PKG_CONFIG_LIBDIR="$GITHUB_WORKSPACE/lib/ios/aarch64/pkgconfig"\n          ./waf configure --ios --tomt --use-sdl=0 -T release --disable-warns || {
             status=$?
             echo "::group::Waf configure.log"
             if [ -f build/config.log ]; then
