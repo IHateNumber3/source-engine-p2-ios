@@ -173,7 +173,8 @@ jobs:
           AR="$(xcrun --sdk iphoneos -f ar)"
           RANLIB="$(xcrun --sdk iphoneos -f ranlib)"
           NM="$(xcrun --sdk iphoneos -f nm)"
-          export PKG_CONFIG_LIBDIR="$PREFIX/pkgconfig"
+          mkdir -p "$RUNNER_TEMP/empty-pkgconfig"
+          export PKG_CONFIG_LIBDIR="$RUNNER_TEMP/empty-pkgconfig"
 
           ./configure \
             --prefix="$PREFIX" \
