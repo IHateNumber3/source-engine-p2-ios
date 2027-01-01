@@ -8,6 +8,14 @@ on:
         required: false
         type: boolean
         default: false
+      save_built_dependencies_to_repo:
+        description: "Commit the verified iOS ARM64 dependency libraries into this branch"
+        required: false
+        type: boolean
+        default: false
+
+permissions:
+  contents: write
 
 jobs:
   build-ios-arm64:
@@ -259,6 +267,32 @@ jobs:
             xcrun lipo "$PREFIX/$library" -verify_arch arm64
             ls -lh "$PREFIX/$library"
           done
+
+      - name: Save verified iOS dependencies to repository
+        if: ${{ inputs.save_built_dependencies_to_repo }}
+        run: |
+          PREFIX="lib/ios/aarch64"
+          test -d "$PREFIX"
+
+          # GitHub rejects individual Git blobs larger than 100 MiB.
+          oversized="$(find "$PREFIX" -type f -size +95M -print)"
+          if [ -n "$oversized" ]; then
+            echo "::error::A dependency file is too large for a normal Git commit. Use Git LFS or a release asset instead."
+            printf '%s\n' "$oversized"
+            exit 1
+          fi
+
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -f "$PREFIX"
+
+          if git diff --cached --quiet; then
+            echo "No dependency changes to commit."
+            exit 0
+          fi
+
+          git commit -m "Save verified iOS ARM64 dependencies"
+          git push origin "HEAD:$GITHUB_REF_NAME"
 
       - name: Link-test iOS dependencies
         if: ${{ inputs.run_dependency_link_smoke_test }}
