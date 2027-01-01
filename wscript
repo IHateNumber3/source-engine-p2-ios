@@ -492,10 +492,12 @@ def check_deps(conf):
 			'-framework', 'CoreMotion',
 			'-framework', 'GameController',
 			'-framework', 'OpenGLES',
+			'-framework', 'Metal',
+			'-framework', 'QuartzCore',
 			'-weak_framework', 'CoreHaptics'
 		])
 		conf.check_cxx(
-			fragment='#include <SDL.h>\\nint main() { SDL_version v; SDL_GetVersion(&v); return 0; }',
+			fragment='#include <SDL.h>\nint main() { SDL_version v; SDL_GetVersion(&v); return 0; }',
 			use='SDL2',
 			msg='Checking for iOS SDL2 static library',
 			mandatory=True)
