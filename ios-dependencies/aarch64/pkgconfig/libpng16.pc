@@ -1,0 +1,12 @@
+prefix=/Users/runner/work/source-engine-p2-ios/source-engine-p2-ios/lib/ios/aarch64
+exec_prefix=/Users/runner/work/source-engine-p2-ios/source-engine-p2-ios/lib/ios/aarch64
+libdir=/Users/runner/work/source-engine-p2-ios/source-engine-p2-ios/lib/ios/aarch64/.
+includedir=/Users/runner/work/source-engine-p2-ios/source-engine-p2-ios/lib/ios/aarch64/./libpng16
+
+Name: libpng
+Description: Loads and saves PNG files
+Version: 1.6.38
+Requires.private: zlib
+Libs: -L${libdir} -lpng16
+Libs.private: -lz -lm
+Cflags: -I${includedir}

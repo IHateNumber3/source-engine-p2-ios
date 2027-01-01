@@ -1,0 +1,14 @@
+prefix=/Users/runner/work/source-engine-p2-ios/source-engine-p2-ios/lib/ios/aarch64
+exec_prefix=${prefix}
+libdir=/Users/runner/work/source-engine-p2-ios/source-engine-p2-ios/lib/ios/aarch64
+includedir=/Users/runner/work/source-engine-p2-ios/source-engine-p2-ios/lib/ios/aarch64/include
+
+Name: libavcodec
+Description: FFmpeg codec library
+Version: 61.19.101
+Requires: libswresample >= 5.3.100, libavutil >= 59.39.100
+Requires.private: 
+Conflicts:
+Libs: -L${libdir}  -lavcodec -pthread -lm -lz
+Libs.private: 
+Cflags: -I${includedir}
