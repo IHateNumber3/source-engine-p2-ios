@@ -36,7 +36,8 @@ jobs:
       - name: Check repository dependency cache
         id: dependency_cache
         run: |
-          PREFIX="$GITHUB_WORKSPACE/lib/ios/aarch64"
+          PREFIX="$GITHUB_WORKSPACE/ios-dependencies/aarch64"
+          DEST="$GITHUB_WORKSPACE/lib/ios/aarch64"
           libraries="libSDL2.a libfreetype.a libjpeg.a libpng.a libcurl.a libavformat.a libavcodec.a libavutil.a libswresample.a"
           available=true
 
@@ -63,7 +64,9 @@ jobs:
 
           echo "available=$available" >> "$GITHUB_OUTPUT"
           if [ "$available" = true ]; then
-            echo "Using verified iOS ARM64 dependencies already stored in the repository."
+            echo "Restoring verified iOS ARM64 dependencies from the main repository."
+            mkdir -p "$DEST"
+            rsync -a "$PREFIX/" "$DEST/"
           else
             echo "Repository dependency cache is incomplete; building all dependencies."
           fi
@@ -313,20 +316,24 @@ jobs:
       - name: Save verified iOS dependencies to repository
         if: ${{ inputs.save_built_dependencies_to_repo }}
         run: |
-          PREFIX="lib/ios/aarch64"
-          test -d "$PREFIX"
+          SOURCE="lib/ios/aarch64"
+          DEST="ios-dependencies/aarch64"
+          test -d "$SOURCE"
+
+          mkdir -p "$DEST"
+          rsync -a --delete "$SOURCE/" "$DEST/"
 
           # GitHub rejects individual Git blobs larger than 100 MiB.
-          oversized="$(find "$PREFIX" -type f -size +95M -print)"
+          oversized="$(find "$DEST" -type f -size +95M -print)"
           if [ -n "$oversized" ]; then
             echo "::error::A dependency file is too large for a normal Git commit. Use Git LFS or a release asset instead."
-            printf '%s\n' "$oversized"
+            printf '%s\\n' "$oversized"
             exit 1
           fi
 
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add -f "$PREFIX"
+          git add -f "$DEST"
 
           if git diff --cached --quiet; then
             echo "No dependency changes to commit."
