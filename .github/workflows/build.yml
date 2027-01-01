@@ -44,6 +44,8 @@ jobs:
             -DCMAKE_OSX_DEPLOYMENT_TARGET=12.0 \
             -DCMAKE_INSTALL_PREFIX="$GITHUB_WORKSPACE/lib/ios/aarch64" \
             -DCMAKE_INSTALL_LIBDIR=. \
+            -DCMAKE_C_FLAGS="-Wno-error=declaration-after-statement" \
+            -DCMAKE_OBJC_FLAGS="-Wno-error=declaration-after-statement" \
             -DBUILD_SHARED_LIBS=OFF \
             -DCMAKE_POLICY_VERSION_MINIMUM=3.5
           cmake --build build/freetype-ios --config Release --target install --parallel
