@@ -268,7 +268,9 @@ jobs:
 
       - name: Configure iOS build
         run: |
-          export PKG_CONFIG_PATH="$GITHUB_WORKSPACE/lib/ios/aarch64/pkgconfig"\n          export PKG_CONFIG_LIBDIR="$GITHUB_WORKSPACE/lib/ios/aarch64/pkgconfig"\n          ./waf configure --ios --tomt --use-sdl=0 -T release --disable-warns || {
+          export PKG_CONFIG_PATH="$GITHUB_WORKSPACE/lib/ios/aarch64/pkgconfig"
+          export PKG_CONFIG_LIBDIR="$GITHUB_WORKSPACE/lib/ios/aarch64/pkgconfig"
+          ./waf configure --ios --tomt --use-sdl=0 -T release --disable-warns || {
             status=$?
             echo "::group::Waf configure.log"
             if [ -f build/config.log ]; then
