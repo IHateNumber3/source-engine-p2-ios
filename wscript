@@ -476,22 +476,25 @@ def check_deps(conf):
 		conf.env.INCLUDES_SDL2 = [os.path.abspath('lib/ios/aarch64/include/SDL2')]
 		conf.env.LIBPATH_SDL2 = [os.path.abspath('lib/ios/aarch64')]
 		conf.env.LIB_SDL2 = ['SDL2']
+		# append_unique() deduplicates repeated '-framework' tokens, which
+		# breaks clang's paired -framework NAME syntax. Keep each linker
+		# option self-contained so every framework survives deduplication.
 		conf.env.append_unique('LINKFLAGS', [
 			'-ObjC',
-			'-framework', 'Foundation',
-			'-framework', 'UIKit',
-			'-framework', 'CoreVideo',
-			'-framework', 'CoreGraphics',
-			'-framework', 'CoreAudio',
-			'-framework', 'AudioToolbox',
-			'-framework', 'AVFoundation',
-			'-framework', 'CoreBluetooth',
-			'-framework', 'CoreMotion',
-			'-framework', 'GameController',
-			'-framework', 'OpenGLES',
-			'-framework', 'Metal',
-			'-framework', 'QuartzCore',
-			'-weak_framework', 'CoreHaptics'
+			'-Wl,-framework,Foundation',
+			'-Wl,-framework,UIKit',
+			'-Wl,-framework,CoreVideo',
+			'-Wl,-framework,CoreGraphics',
+			'-Wl,-framework,CoreAudio',
+			'-Wl,-framework,AudioToolbox',
+			'-Wl,-framework,AVFoundation',
+			'-Wl,-framework,CoreBluetooth',
+			'-Wl,-framework,CoreMotion',
+			'-Wl,-framework,GameController',
+			'-Wl,-framework,OpenGLES',
+			'-Wl,-framework,Metal',
+			'-Wl,-framework,QuartzCore',
+			'-Wl,-weak_framework,CoreHaptics'
 		])
 		conf.check_cxx(
 			fragment='#include <SDL.h>\nint main() { SDL_version v; SDL_GetVersion(&v); return 0; }',
