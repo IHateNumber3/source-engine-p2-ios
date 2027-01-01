@@ -438,12 +438,6 @@ def check_deps(conf):
 			conf.env.FRAMEWORK_OPENGL = "OpenGLES"
 			conf.env.LIB_OBJC = ["objc"]
 			conf.env.FRAMEWORK_SYSTEMCONFIGURATION = "SystemConfiguration"
-			conf.env.append_unique('LINKFLAGS', [
-				'-framework', 'Security',
-				'-framework', 'CoreFoundation',
-				'-framework', 'CFNetwork',
-				'-framework', 'SystemConfiguration'
-			])
 			conf.env.FRAMEWORK_QUARTZCORE = "QuartzCore"
 			if not conf.env.ANGLE:
 				conf.env.FRAMEWORK_OPENGLES = "OpenGLES"
