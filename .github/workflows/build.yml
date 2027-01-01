@@ -139,6 +139,30 @@ jobs:
           test -s "$GITHUB_WORKSPACE/lib/ios/aarch64/libcurl.a"
           ls -l "$GITHUB_WORKSPACE/lib/ios/aarch64/libcurl.a"
 
+      - name: Build SDL2 for iOS arm64
+        run: |
+          PREFIX="$GITHUB_WORKSPACE/lib/ios/aarch64"
+          cmake -S thirdparty/SDL-src -B build/sdl2-ios \
+            -DCMAKE_SYSTEM_NAME=iOS \
+            -DCMAKE_OSX_SYSROOT=iphoneos \
+            -DCMAKE_OSX_ARCHITECTURES=arm64 \
+            -DCMAKE_OSX_DEPLOYMENT_TARGET=12.0 \
+            -DCMAKE_INSTALL_PREFIX="$PREFIX" \
+            -DCMAKE_INSTALL_LIBDIR=. \
+            -DBUILD_SHARED_LIBS=OFF \
+            -DSDL_SHARED=OFF \
+            -DSDL_STATIC=ON \
+            -DSDL_STATIC_PIC=ON \
+            -DSDL_TEST=OFF \
+            -DVIDEO_VULKAN=OFF \
+            -DSDL_LOADSO=OFF \
+            -DCMAKE_POLICY_VERSION_MINIMUM=3.5
+          cmake --build build/sdl2-ios --config Release --target install --parallel
+          test -s "$PREFIX/libSDL2.a"
+          test -s "$PREFIX/pkgconfig/sdl2.pc"
+          xcrun lipo -verify_arch arm64 "$PREFIX/libSDL2.a"
+          PKG_CONFIG_LIBDIR="$PREFIX/pkgconfig" pkg-config --static --modversion sdl2
+
       - name: Build FFmpeg for iOS arm64
         run: |
           git clone --depth 1 --branch n7.1.1 https://github.com/FFmpeg/FFmpeg.git build/ffmpeg-src
@@ -218,6 +242,7 @@ jobs:
           #include <jpeglib.h>
           #include <png.h>
           #include <curl/curl.h>
+          #include <SDL.h>
           #include <zlib.h>
           #include <bzlib.h>
           #include <libavformat/avformat.h>
@@ -233,6 +258,9 @@ jobs:
             struct jpeg_error_mgr jpeg_error;
             if (!jpeg_std_error(&jpeg_error)) return 2;
             if (png_access_version_number() == 0) return 3;
+
+            SDL_version sdl_version;
+            SDL_GetVersion(&sdl_version);
 
             CURL *curl = curl_easy_init();
             if (!curl) return 4;
@@ -270,7 +298,7 @@ jobs:
         run: |
           export PKG_CONFIG_PATH="$GITHUB_WORKSPACE/lib/ios/aarch64/pkgconfig"
           export PKG_CONFIG_LIBDIR="$GITHUB_WORKSPACE/lib/ios/aarch64/pkgconfig"
-          ./waf configure --ios --tomt --use-sdl=0 -T release --disable-warns || {
+          ./waf configure --ios --tomt --use-sdl=1 -T release --disable-warns || {
             status=$?
             echo "::group::Waf configure.log"
             if [ -f build/config.log ]; then
