@@ -29,7 +29,11 @@
 #undef PROTECTED_THINGS_ENABLE
 
 #define DONT_DEFINE_BOOL
-#if defined(__IPHONEOS__)
+#if defined(__APPLE__)
+#include <TargetConditionals.h>
+#endif
+
+#if defined(TARGET_OS_IPHONE) && TARGET_OS_IPHONE
 #include <SDL2/SDL_opengles2.h>
 
 // The shared TOGL entry-point table uses desktop/ARB spellings. Map the
