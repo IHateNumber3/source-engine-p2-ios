@@ -443,7 +443,6 @@ def check_deps(conf):
 				'-framework', 'CoreFoundation',
 				'-framework', 'SystemConfiguration'
 			])
-			conf.env.FRAMEWORK_SDL2 = "SDL2"
 			conf.env.FRAMEWORK_QUARTZCORE = "QuartzCore"
 			if not conf.env.ANGLE:
 				conf.env.FRAMEWORK_OPENGLES = "OpenGLES"
