@@ -435,10 +435,10 @@ def check_deps(conf):
 			conf.env.FRAMEWORK_CFNETWORK = "CFNetwork"
 			conf.env.FRAMEWORK_SECURITY = "Security"
 			conf.env.FRAMEWORK_SYSTEMCONFIGURATION = "SystemConfiguration"
-			conf.env.append_unique('LINKFLAGS', [\
-				'-framework', 'Security',\
-				'-framework', 'CoreFoundation',\
-				'-framework', 'SystemConfiguration'\
+			conf.env.append_unique('LINKFLAGS', [
+				'-framework', 'Security',
+				'-framework', 'CoreFoundation',
+				'-framework', 'SystemConfiguration'
 			])
 			conf.env.FRAMEWORK_SDL2 = "SDL2"
 			conf.env.FRAMEWORK_QUARTZCORE = "QuartzCore"
