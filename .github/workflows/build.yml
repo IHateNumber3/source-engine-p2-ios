@@ -159,9 +159,7 @@ jobs:
             -DCMAKE_POLICY_VERSION_MINIMUM=3.5
           cmake --build build/sdl2-ios --config Release --target install --parallel
           test -s "$PREFIX/libSDL2.a"
-          test -s "$PREFIX/pkgconfig/sdl2.pc"
           xcrun lipo -verify_arch arm64 "$PREFIX/libSDL2.a"
-          PKG_CONFIG_LIBDIR="$PREFIX/pkgconfig" pkg-config --static --modversion sdl2
 
       - name: Build FFmpeg for iOS arm64
         run: |
@@ -282,14 +280,28 @@ jobs:
             -I"$PREFIX" \
             -I"$PREFIX/include" \
             -I"$PREFIX/include/freetype2" \
+            -I"$PREFIX/include/SDL2" \
             "$RUNNER_TEMP/ios-dependency-smoke.c" \
             -L"$PREFIX" \
-            -lfreetype -ljpeg -lpng -lcurl \
+            -lSDL2 -lfreetype -ljpeg -lpng -lcurl \
             $(pkg-config --static --cflags --libs libavformat libavcodec libswresample libavutil) \
             -lz -lbz2 \
+            -ObjC \
             -framework Security \
             -framework CoreFoundation \
             -framework SystemConfiguration \
+            -framework Foundation \
+            -framework UIKit \
+            -framework CoreVideo \
+            -framework CoreGraphics \
+            -framework CoreAudio \
+            -framework AudioToolbox \
+            -framework AVFoundation \
+            -framework CoreBluetooth \
+            -framework CoreMotion \
+            -framework GameController \
+            -framework OpenGLES \
+            -weak_framework CoreHaptics \
             -o "$RUNNER_TEMP/ios-dependency-smoke"
 
           echo "All iOS ARM64 dependency archives and headers passed the link smoke test."
