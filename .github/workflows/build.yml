@@ -115,6 +115,7 @@ jobs:
             -DBUILD_TESTING=OFF \
             -DPICKY_COMPILER=OFF \
             -DENABLE_THREADED_RESOLVER=OFF \
+            -DHAVE_POLL_FINE=OFF \
             -DCMAKE_USE_SECTRANSP=ON \
             -DCMAKE_USE_OPENSSL=OFF \
             -DCURL_DISABLE_LDAP=ON \
