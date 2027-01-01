@@ -12,7 +12,7 @@ def options(opt):
 	return
 
 def configure(conf):
-	conf.check_cfg(package='libavformat libavcodec libavutil libswresample', args='--cflags --libs --static',
+	conf.check_cfg(package='libavformat libavcodec libswresample libavutil', args='--cflags --libs --static',
 		uselib_store='FFMPEG', mandatory=True)
 	if conf.env.LIB_FFMPEG:
 		conf.check_cxx(
