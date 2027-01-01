@@ -35,6 +35,9 @@
 #ifdef USE_SDL
 #if defined(IOS) && IOS
 #include <SDL2/SDL_opengles2.h>
+#ifndef GL_HALF_FLOAT
+#define GL_HALF_FLOAT GL_HALF_FLOAT_OES
+#endif
 #else
 #include <SDL2/SDL_opengl.h>
 #endif
