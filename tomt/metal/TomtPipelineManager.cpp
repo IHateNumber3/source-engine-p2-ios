@@ -245,10 +245,15 @@ MTL::RenderPipelineState *TomtPipelineManager::GetOrCreatePipelineState(
 
 	if ( !state )
 	{
+		const char *errorText = error ? error->localizedDescription()->utf8String() : "unknown error";
 		Warning( "TOMT: Failed to create pipeline state (%s + %s): %s\n",
 			vsName ? vsName : "?",
 			fsName ? fsName : "?",
-			error ? error->localizedDescription()->utf8String() : "unknown error" );
+			errorText );
+#if defined(IOS) && IOS
+		TomtEmitGLDebugMessage( GL_DEBUG_SOURCE_SHADER_COMPILER_ARB, GL_DEBUG_TYPE_ERROR_ARB,
+			0, GL_DEBUG_SEVERITY_HIGH_ARB, errorText );
+#endif
 	}
 
 	subCache.emplace( key, state );
