@@ -474,6 +474,9 @@ def check_deps(conf):
 		conf.check(lib='png', uselib_store='PNG', define_name='HAVE_PNG')
 		conf.check(lib='curl', uselib_store='CURL', define_name='HAVE_CURL')
 		conf.env.INCLUDES_SDL2 = [os.path.abspath('lib/ios/aarch64/include/SDL2')]
+		# Source files also include headers as <SDL2/SDL.h>; that form needs
+		# the parent include directory, not only the SDL2 subdirectory.
+		conf.env.append_unique('INCLUDES', [os.path.abspath('lib/ios/aarch64/include')])
 		conf.env.LIBPATH_SDL2 = [os.path.abspath('lib/ios/aarch64')]
 		conf.env.LIB_SDL2 = ['SDL2']
 		# append_unique() deduplicates repeated '-framework' tokens, which
