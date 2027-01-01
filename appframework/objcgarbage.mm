@@ -1,4 +1,3 @@
-#include "EGL/egl.h"
 #include <Metal/Metal.h>
 #include <OpenGLES/EAGL.h>
 #include <SDL2/SDL_keyboard.h>
