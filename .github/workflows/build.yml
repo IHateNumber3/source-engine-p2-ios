@@ -212,7 +212,14 @@ jobs:
             --disable-avfilter \
             --disable-swscale
 
-          grep -q '^CONFIG_BZLIB=yes
+          grep -q '^CONFIG_BZLIB=yes$' ffbuild/config.mak
+          grep -q '^CONFIG_ZLIB=yes$' ffbuild/config.mak
+          grep -q '^CONFIG_BINK_DEMUXER=yes$' ffbuild/config.mak
+          grep -q '^CONFIG_BINK_DECODER=yes$' ffbuild/config.mak
+          grep -q '^CONFIG_BINKAUDIO_DCT_DECODER=yes$' ffbuild/config.mak
+          grep -q '^CONFIG_BINKAUDIO_RDFT_DECODER=yes$' ffbuild/config.mak
+
+          make -j"$(sysctl -n hw.ncpu)"
           make install
 
           for library in libavformat.a libavcodec.a libavutil.a libswresample.a; do
