@@ -37,9 +37,11 @@
 #endif
 #if IOS
 #include <dlfcn.h>
+#if ANGLE
 #include "EGL/egl.h"
 #include "EGL/eglext.h"
 #include "EGL/eglext_angle.h"
+#endif
 #include "SDL2/SDL_rect.h"
 #include "SDL2/sdl_video.h"
 #include "SDL2/SDL_syswm.h"
