@@ -7,7 +7,8 @@
 // $NoKeywords: $
 //=============================================================================//
 
-#if !defined(TARGET_OS_IPHONE) || !TARGET_OS_IPHONE
+#include <TargetConditionals.h>
+#if !TARGET_OS_IPHONE
 #include "GL/gl.h"
 #endif
 #include "appframework/MetalRenderer.h"
