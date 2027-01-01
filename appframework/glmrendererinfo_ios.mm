@@ -7,7 +7,9 @@
 // $NoKeywords: $
 //=============================================================================//
 
+#if !defined(TARGET_OS_IPHONE) || !TARGET_OS_IPHONE
 #include "GL/gl.h"
+#endif
 #include "appframework/MetalRenderer.h"
 #include <SDL2/SDL_video.h>
 
@@ -533,7 +535,7 @@ GLMDisplayInfo::GLMDisplayInfo( CGDirectDisplayID displayID, CGOpenGLDisplayMask
         
         if ( pWindow )
         {
-            SDL_GetWindowSizeInPixels( pWindow, &rw, &rh );
+            SDL_GetWindowSize( pWindow, &rw, &rh );
             m_info.m_displayPixelWidth  = rw;
             m_info.m_displayPixelHeight = rh;
         }
@@ -608,7 +610,7 @@ void GLMDisplayInfo::PopulateModes( void )
     
     int rw, rh;
 	SDL_DisplayMode mode;
-    SDL_GetWindowSizeInPixels(SDL_GetWindowFromID(1), &rw, &rh);
+    SDL_GetWindowSize(SDL_GetWindowFromID(1), &rw, &rh);
 	SDL_GetCurrentDisplayMode(0, &mode);
 	//SDL_GetWindowSize(SDL_GetWindowFromID(1), &w, &h);
 	//float scale = (float)rw / mode.w;
