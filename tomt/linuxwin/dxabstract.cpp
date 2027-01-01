@@ -48,6 +48,15 @@
 #include "tier0/icommandline.h"
 #include "tier0/memdbgon.h"
 
+#if defined(IOS) && IOS
+#ifndef GL_TEXTURE_3D
+#define GL_TEXTURE_3D 0x806F
+#endif
+#ifndef GL_COLOR_ATTACHMENT0_EXT
+#define GL_COLOR_ATTACHMENT0_EXT 0x8CE0
+#endif
+#endif
+
 #ifdef USE_ACTUAL_DX
 
 #pragma comment( lib, "../../dx9sdk/lib/d3d9.lib" )
