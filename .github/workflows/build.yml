@@ -152,7 +152,6 @@ jobs:
               raise SystemExit("SDL2 declaration-after-statement warning block not found")
           path.write_text(source)
           print("Removed SDL2 CMake logic that promotes declaration warnings to errors")
-          print("Removed SDL2 CMake logic that promotes declaration warnings to errors")
           PY
           cmake -S thirdparty/SDL-src -B build/sdl2-ios \
             -DCMAKE_SYSTEM_NAME=iOS \
@@ -173,7 +172,7 @@ jobs:
             -DCMAKE_POLICY_VERSION_MINIMUM=3.5
           cmake --build build/sdl2-ios --config Release --target install --parallel
           test -s "$PREFIX/libSDL2.a"
-          xcrun lipo -verify_arch arm64 "$PREFIX/libSDL2.a"
+          xcrun lipo "$PREFIX/libSDL2.a" -verify_arch arm64
 
       - name: Build FFmpeg for iOS arm64
         run: |
@@ -238,7 +237,7 @@ jobs:
 
           for library in libavformat.a libavcodec.a libavutil.a libswresample.a; do
             test -s "$PREFIX/$library"
-            xcrun lipo -verify_arch arm64 "$PREFIX/$library"
+            xcrun lipo "$PREFIX/$library" -verify_arch arm64
           done
 
           PKG_CONFIG_LIBDIR="$PREFIX/pkgconfig" pkg-config --static --modversion \
@@ -254,7 +253,7 @@ jobs:
           for library in libSDL2.a libfreetype.a libjpeg.a libpng.a libcurl.a \
             libavformat.a libavcodec.a libavutil.a libswresample.a; do
             test -s "$PREFIX/$library"
-            xcrun lipo -verify_arch arm64 "$PREFIX/$library"
+            xcrun lipo "$PREFIX/$library" -verify_arch arm64
             ls -lh "$PREFIX/$library"
           done
 
