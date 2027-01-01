@@ -253,6 +253,13 @@ jobs:
         run: |
           PREFIX="$GITHUB_WORKSPACE/lib/ios/aarch64"
 
+          for library in libSDL2.a libfreetype.a libjpeg.a libpng.a libcurl.a \
+            libavformat.a libavcodec.a libavutil.a libswresample.a; do
+            test -s "$PREFIX/$library"
+            xcrun lipo "$PREFIX/$library" -verify_arch arm64
+            ls -lh "$PREFIX/$library"
+          done
+
       - name: Link-test iOS dependencies
         if: ${{ inputs.run_dependency_link_smoke_test }}
         run: |
@@ -260,13 +267,6 @@ jobs:
           SDK="$(xcrun --sdk iphoneos --show-sdk-path)"
           export PKG_CONFIG_PATH="$PREFIX/pkgconfig"
           export PKG_CONFIG_LIBDIR="$PREFIX/pkgconfig"
-
-          for library in libSDL2.a libfreetype.a libjpeg.a libpng.a libcurl.a \
-            libavformat.a libavcodec.a libavutil.a libswresample.a; do
-            test -s "$PREFIX/$library"
-            xcrun lipo "$PREFIX/$library" -verify_arch arm64
-            ls -lh "$PREFIX/$library"
-          done
 
           cat > "$RUNNER_TEMP/ios-dependency-smoke.c" <<'EOF'
           #include <ft2build.h>
