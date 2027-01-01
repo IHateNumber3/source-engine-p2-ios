@@ -703,8 +703,8 @@ GLMTexLayout *CGLMTexLayoutTable::NewLayoutRef( GLMTexLayoutKey *pDesiredKey )
 				//	slicePtr->m_ySize = (slicePtr->m_ySize+3) & (~3);
 				//}
 				
-				int xchunks = (storage_x / formatDesc->m_chunkSize );
-				int ychunks = (storage_y / formatDesc->m_chunkSize );
+				int xchunks = ( storage_x + formatDesc->m_chunkSize - 1 ) / formatDesc->m_chunkSize;
+				int ychunks = ( storage_y + formatDesc->m_chunkSize - 1 ) / formatDesc->m_chunkSize;
 				
 				slicePtr->m_storageSize = (xchunks * ychunks * formatDesc->m_bytesPerSquareChunk) * storage_z;				
 				slicePtr->m_storageOffset = storageOffset;
@@ -1080,8 +1080,10 @@ void CGLMTex::CalcTexelDataOffsetAndStrides( int sliceIndex, int x, int y, int z
 	}
 	else
 	{
-		yStride = format->m_bytesPerSquareChunk * (m_layout->m_slices[sliceIndex].m_xSize / format->m_chunkSize);
-		zStride = yStride * (m_layout->m_slices[sliceIndex].m_ySize / format->m_chunkSize);
+		const int blocksWide = ( m_layout->m_slices[sliceIndex].m_xSize + format->m_chunkSize - 1 ) / format->m_chunkSize;
+		const int blocksHigh = ( m_layout->m_slices[sliceIndex].m_ySize + format->m_chunkSize - 1 ) / format->m_chunkSize;
+		yStride = format->m_bytesPerSquareChunk * blocksWide;
+		zStride = yStride * blocksHigh;
 		
 		// compressed format.  scale the x,y,z values into chunks.
 		// assert if any of them are not multiples of a chunk.
