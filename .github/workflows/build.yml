@@ -267,6 +267,10 @@ jobs:
             if (!zlibVersion() || !BZ2_bzlibVersion()) return 5;
             if (!avformat_version() || !avcodec_version() ||
                 !avutil_version() || !swresample_version()) return 6;
+            if (!av_find_input_format("bink")) return 7;
+            if (!avcodec_find_decoder(AV_CODEC_ID_BINKVIDEO) ||
+                !avcodec_find_decoder(AV_CODEC_ID_BINKAUDIO_DCT) ||
+                !avcodec_find_decoder(AV_CODEC_ID_BINKAUDIO_RDFT)) return 8;
             return 0;
           }
           EOF
@@ -287,6 +291,7 @@ jobs:
             $(pkg-config --static --cflags --libs libavformat libavcodec libswresample libavutil) \
             -lz -lbz2 \
             -ObjC \
+            -pthread \
             -framework Security \
             -framework CoreFoundation \
             -framework SystemConfiguration \
@@ -301,6 +306,7 @@ jobs:
             -framework CoreMotion \
             -framework GameController \
             -framework OpenGLES \
+            -framework OpenAL \
             -framework Metal \
             -framework QuartzCore \
             -weak_framework CoreHaptics \
