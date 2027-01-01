@@ -2357,7 +2357,7 @@ void GLMContext::DrawDebugText( float x, float y, float z, float drawCharWidth, 
 	char					*vertices = NULL;
 	GLMBuffLockParams		vtxLock;
 	vtxLock.m_nOffset		= 0;
-	vtxLock.m_nSize			= 1024 * stringlen;
+	vtxLock.m_nSize			= sizeof( GLMDebugTextVertex ) * 6 * stringlen;
 	vtxLock.m_bNoOverwrite	= false;
 	vtxLock.m_bDiscard		= false;
 	m_debugFontVertices->Lock( &vtxLock, &vertices );
@@ -2388,20 +2388,22 @@ void GLMContext::DrawDebugText( float x, float y, float z, float drawCharWidth, 
 		posy = y;
 		posz = z;
 		
-		// generate four verts
-		// first vert will be upper left of displayed quad (low X, high Y) then we go clockwise
-		for( int quadvert = 0; quadvert < 4; quadvert++ )
+		// Expand the quad to two triangles. Metal has no GL_QUADS primitive.
+		// Keep the original clockwise corner order: TL, TR, BR, BL.
+		static const int s_triangleCorners[6] = { 0, 1, 2, 0, 2, 3 };
+		for( int triangleVertex = 0; triangleVertex < 6; ++triangleVertex )
 		{
-			bool isTop	= (quadvert <2);						// verts 0 and 1
-			bool isLeft	= (quadvert & 1) == (quadvert >> 1);	// verts 0 and 3
-			
+			const int quadvert = s_triangleCorners[triangleVertex];
+			const bool isTop = (quadvert < 2);
+			const bool isLeft = (quadvert & 1) == (quadvert >> 1);
+
 			vtxOutPtr->x = posx + (isLeft ? 0.0f : drawCharWidth);
 			vtxOutPtr->y = posy + (isTop ? drawCharHeight : 0.0f);
 			vtxOutPtr->z = posz;
-			
+
 			vtxOutPtr->u = isLeft ? leftU : rightU;
 			vtxOutPtr->v = isTop ? topV : bottomV;
-			
+
 			vtxOutPtr++;
 		}
 	}
@@ -2466,7 +2468,8 @@ void GLMContext::DrawDebugText( float x, float y, float z, float drawCharWidth, 
 		SetVertexAttributes( &vertSetup );
 	}
 
-	gGL->glDrawArrays( GL_QUADS, 0, stringlen * 4 );
+	// Every glyph is now represented by two triangles (six vertices).
+	gGL->glDrawArrays( GL_TRIANGLES, 0, stringlen * 6 );
 
 	// disable all the input streams
 	if (0)
