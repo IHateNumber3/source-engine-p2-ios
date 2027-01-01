@@ -259,6 +259,52 @@ static bool DecodeDXTImageToRGBA( const void *source, int width, int height, D3D
 
 
 
+static unsigned short GLMFloatToHalf( float value )
+{
+	union { float f; unsigned int u; } bits;
+	bits.f = value;
+	const unsigned int sign = ( bits.u >> 16 ) & 0x8000;
+	int exponent = (int)( ( bits.u >> 23 ) & 0xff ) - 127 + 15;
+	unsigned int mantissa = bits.u & 0x7fffff;
+
+	if ( ( bits.u & 0x7fffffff ) == 0 )
+		return (unsigned short)sign;
+	if ( exponent <= 0 )
+	{
+		if ( exponent < -10 )
+			return (unsigned short)sign;
+		mantissa |= 0x800000;
+		const int shift = 14 - exponent;
+		unsigned int rounded = mantissa >> shift;
+		if ( ( mantissa >> ( shift - 1 ) ) & 1 )
+			++rounded;
+		return (unsigned short)( sign | rounded );
+	}
+	if ( exponent >= 31 )
+		return (unsigned short)( sign | 0x7c00 | ( mantissa ? 0x0200 : 0 ) );
+
+	unsigned int roundedMantissa = mantissa >> 13;
+	if ( mantissa & 0x1000 )
+	{
+		++roundedMantissa;
+		if ( roundedMantissa == 0x400 )
+		{
+			roundedMantissa = 0;
+			++exponent;
+			if ( exponent >= 31 )
+				return (unsigned short)( sign | 0x7c00 );
+		}
+	}
+	return (unsigned short)( sign | ( (unsigned int)exponent << 10 ) | roundedMantissa );
+}
+
+static unsigned int GLMFloatToUNorm24( float value )
+{
+	if ( value <= 0.0f ) return 0;
+	if ( value >= 1.0f ) return 0x00ffffff;
+	return (unsigned int)( value * 16777215.0f + 0.5f );
+}
+
 const GLMTexFormatDesc *GetFormatDesc( D3DFORMAT format )
 {
 	for( int i=0; i<g_formatDescTableCount; i++)
@@ -467,6 +513,42 @@ bool	GLMGenTexels( GLMGenTexelParams *params )
 		break;
 
 
+		case D3DFMT_D16:
+		{
+			unsigned short depth = (unsigned short)( params->r <= 0.0f ? 0 : params->r >= 1.0f ? 65535 : params->r * 65535.0f + 0.5f );
+			memcpy( chunkbuf, &depth, sizeof( depth ) );
+			chunksize = 2;
+		}
+		break;
+
+		case D3DFMT_D24X8:
+		{
+			unsigned int packed = GLMFloatToUNorm24( params->r ) << 8;
+			memcpy( chunkbuf, &packed, sizeof( packed ) );
+			chunksize = 4;
+		}
+		break;
+
+		case D3DFMT_D24S8:
+		{
+			unsigned int stencil = (unsigned int)( params->a <= 0.0f ? 0 : params->a >= 1.0f ? 255 : params->a * 255.0f + 0.5f );
+			unsigned int packed = ( GLMFloatToUNorm24( params->r ) << 8 ) | stencil;
+			memcpy( chunkbuf, &packed, sizeof( packed ) );
+			chunksize = 4;
+		}
+		break;
+
+		case D3DFMT_A16B16G16R16F:
+		{
+			const unsigned short rgba[4] = {
+				GLMFloatToHalf( params->r ), GLMFloatToHalf( params->g ),
+				GLMFloatToHalf( params->b ), GLMFloatToHalf( params->a )
+			};
+			memcpy( chunkbuf, rgba, sizeof( rgba ) );
+			chunksize = sizeof( rgba );
+		}
+		break;
+
 		case D3DFMT_A32B32G32R32F:		
 		{
 			*(float*)&chunkbuf[0] = params->r;
@@ -511,11 +593,7 @@ bool	GLMGenTexels( GLMGenTexelParams *params )
 		// not done yet		
 		
 
-		//case D3DFMT_D16:				
-		//case D3DFMT_D24X8:			
-		//case D3DFMT_D24S8:			
 
-		//case D3DFMT_A16B16G16R16F:	
 		
 		default:
 			return FALSE;	// fail
