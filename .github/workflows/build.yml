@@ -33,7 +33,43 @@ jobs:
           xcodebuild -version
           xcrun --sdk iphoneos --show-sdk-version
 
+      - name: Check repository dependency cache
+        id: dependency_cache
+        run: |
+          PREFIX="$GITHUB_WORKSPACE/lib/ios/aarch64"
+          libraries="libSDL2.a libfreetype.a libjpeg.a libpng.a libcurl.a libavformat.a libavcodec.a libavutil.a libswresample.a"
+          available=true
+
+          for library in $libraries; do
+            if [ ! -s "$PREFIX/$library" ]; then
+              echo "Dependency cache miss: $library is absent"
+              available=false
+              break
+            fi
+            if ! xcrun lipo "$PREFIX/$library" -verify_arch arm64 >/dev/null 2>&1; then
+              echo "Dependency cache miss: $library is not a valid arm64 archive"
+              available=false
+              break
+            fi
+          done
+
+          for metadata in libavformat.pc libavcodec.pc libavutil.pc libswresample.pc; do
+            if [ ! -s "$PREFIX/pkgconfig/$metadata" ]; then
+              echo "Dependency cache miss: pkgconfig/$metadata is absent"
+              available=false
+              break
+            fi
+          done
+
+          echo "available=$available" >> "$GITHUB_OUTPUT"
+          if [ "$available" = true ]; then
+            echo "Using verified iOS ARM64 dependencies already stored in the repository."
+          else
+            echo "Repository dependency cache is incomplete; building all dependencies."
+          fi
+
       - name: Fix libpng legacy Apple platform detection
+        if: steps.dependency_cache.outputs.available != 'true'
         run: |
           python3 - <<'PY'
           from pathlib import Path
@@ -50,6 +86,7 @@ jobs:
           PY
 
       - name: Build FreeType for iOS arm64
+        if: steps.dependency_cache.outputs.available != 'true'
         run: |
           cmake -S thirdparty/freetype -B build/freetype-ios \
             -DCMAKE_SYSTEM_NAME=iOS \
@@ -63,6 +100,7 @@ jobs:
           cmake --build build/freetype-ios --config Release --target install --parallel
 
       - name: Build libjpeg for iOS arm64
+        if: steps.dependency_cache.outputs.available != 'true'
         run: |
           cmake -S thirdparty/libjpeg -B build/libjpeg-ios \
             -DCMAKE_SYSTEM_NAME=iOS \
@@ -85,6 +123,7 @@ jobs:
           ls -l "$GITHUB_WORKSPACE/lib/ios/aarch64/libjpeg.a"
 
       - name: Build libpng for iOS arm64
+        if: steps.dependency_cache.outputs.available != 'true'
         run: |
           cmake -S thirdparty/libpng -B build/libpng-ios \
             -DCMAKE_SYSTEM_NAME=iOS \
@@ -105,6 +144,7 @@ jobs:
           ls -l "$GITHUB_WORKSPACE/lib/ios/aarch64/libpng.a"
 
       - name: Build libcurl for iOS arm64
+        if: steps.dependency_cache.outputs.available != 'true'
         run: |
           python3 - <<'PY'
           from pathlib import Path
@@ -154,6 +194,7 @@ jobs:
           ls -l "$GITHUB_WORKSPACE/lib/ios/aarch64/libcurl.a"
 
       - name: Build SDL2 for iOS arm64
+        if: steps.dependency_cache.outputs.available != 'true'
         run: |
           PREFIX="$GITHUB_WORKSPACE/lib/ios/aarch64"
           python3 - <<'PY'
@@ -189,6 +230,7 @@ jobs:
           xcrun lipo "$PREFIX/libSDL2.a" -verify_arch arm64
 
       - name: Build FFmpeg for iOS arm64
+        if: steps.dependency_cache.outputs.available != 'true'
         run: |
           git clone --depth 1 --branch n7.1.1 https://github.com/FFmpeg/FFmpeg.git build/ffmpeg-src
           test "$(git -C build/ffmpeg-src rev-parse HEAD)" = "db69d06eeeab4f46da15030a80d539efb4503ca8"
