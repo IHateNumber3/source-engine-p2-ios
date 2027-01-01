@@ -483,13 +483,29 @@ bool	GLMGenTexels( GLMGenTexelParams *params )
 			// R and G wind up in the first 32 bits
 			// B and A wind up in the second 32 bits
 			
-			InsertTexelComponentFixed( params->a, 16, (unsigned long*)&chunkbuf[4] );	// winds up as MSW of second word (note [4]) - thus last in RAM
+			InsertTexelComponentFixed( params->a, 16, (unsigned long*)&chunkbuf[4] );
 			InsertTexelComponentFixed( params->b, 16, (unsigned long*)&chunkbuf[4] );
-
 			InsertTexelComponentFixed( params->g, 16, (unsigned long*)&chunkbuf[0] );
-			InsertTexelComponentFixed( params->r, 16, (unsigned long*)&chunkbuf[0] );	// winds up as LSW of first word, thus first in RAM
-			
+			InsertTexelComponentFixed( params->r, 16, (unsigned long*)&chunkbuf[0] );
 			chunksize = 8;
+		break;
+
+		case D3DFMT_V8U8:
+		{
+			// V8U8 stores two signed, normalized 8-bit components: U then V.
+			int u = (int)( params->r * 127.0f );
+			int v = (int)( params->g * 127.0f );
+			if ( u < -127 ) u = -127; else if ( u > 127 ) u = 127;
+			if ( v < -127 ) v = -127; else if ( v > 127 ) v = 127;
+			((signed char *)chunkbuf)[0] = (signed char)u;
+			((signed char *)chunkbuf)[1] = (signed char)v;
+			chunksize = 2;
+		}
+		break;
+
+		case D3DFMT_R32F:
+			memcpy( chunkbuf, &params->r, sizeof( float ) );
+			chunksize = 4;
 		break;
 		
 		// not done yet		
