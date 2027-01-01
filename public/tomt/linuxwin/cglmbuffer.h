@@ -98,7 +98,6 @@ private:
 	uint			m_nSize;
 
 	EGLMBufferType	m_type;
-	GLenum			m_buffGLTarget;			// GL_ARRAY_BUFFER_ARB / GL_ELEMENT_BUFFER_ARB	
 	MTL::Buffer*	m_nHandle;				// handle of this program in the GL context
 
 	// Holds a pointer to the persistently mapped buffer
@@ -212,7 +211,6 @@ public:
 	
 	bool					m_bDynamic;
 	
-	MTL::ResourceOptions	m_buffMTTarget;
 	MTL::Buffer*			m_nHandle;				
 
 	uint					m_nRevision;				// bump anytime the size changes or buffer is orphaned
