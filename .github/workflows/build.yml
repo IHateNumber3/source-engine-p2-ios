@@ -305,6 +305,7 @@ jobs:
             -pthread \
             -framework Security \
             -framework CoreFoundation \
+            -framework CFNetwork \
             -framework SystemConfiguration \
             -framework Foundation \
             -framework UIKit \
