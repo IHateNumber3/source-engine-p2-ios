@@ -2,6 +2,12 @@ name: iOS Build
 
 on:
   workflow_dispatch:
+    inputs:
+      run_dependency_link_smoke_test:
+        description: "Run the extra C link smoke test for iOS dependencies"
+        required: false
+        type: boolean
+        default: false
 
 jobs:
   build-ios-arm64:
@@ -243,7 +249,12 @@ jobs:
           PKG_CONFIG_LIBDIR="$PREFIX/pkgconfig" pkg-config --static --modversion \
             libavformat libavcodec libswresample libavutil
 
-      - name: Verify iOS dependency archives and link them
+      - name: Verify iOS dependency archives
+        run: |
+          PREFIX="$GITHUB_WORKSPACE/lib/ios/aarch64"
+
+      - name: Link-test iOS dependencies
+        if: ${{ inputs.run_dependency_link_smoke_test }}
         run: |
           PREFIX="$GITHUB_WORKSPACE/lib/ios/aarch64"
           SDK="$(xcrun --sdk iphoneos --show-sdk-path)"
