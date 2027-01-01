@@ -305,6 +305,45 @@ void APIENTRY GL_Debug_Output_Callback(GLenum source, GLenum type, GLuint id, GL
 	}
 }
 
+#if defined(IOS) && IOS
+// Metal has no OpenGL debug-output extension. Keep the callback contract
+// locally so Metal diagnostics can use the engine's existing GL callback.
+namespace
+{
+	using TomtGLDebugProc = void (APIENTRY *)(GLenum, GLenum, GLuint, GLenum, GLsizei, const GLchar *, GLvoid *);
+	static TomtGLDebugProc s_tomtGLDebugCallback = nullptr;
+	static GLvoid *s_tomtGLDebugUserParam = nullptr;
+	static bool s_tomtGLDebugEnabled = false;
+	static bool s_tomtGLDebugSuppressLowOther = false;
+}
+
+void TomtSetGLDebugOutputCallback( TomtGLDebugProc callback, GLvoid *userParam )
+{
+	s_tomtGLDebugCallback = callback;
+	s_tomtGLDebugUserParam = userParam;
+}
+
+void TomtSetGLDebugOutputControl( bool enabled, bool suppressLowOther )
+{
+	s_tomtGLDebugEnabled = enabled;
+	s_tomtGLDebugSuppressLowOther = suppressLowOther;
+}
+
+void TomtEmitGLDebugMessage( GLenum source, GLenum type, GLuint id, GLenum severity, const char *message )
+{
+	if ( !s_tomtGLDebugEnabled || !s_tomtGLDebugCallback || !message )
+		return;
+	if ( s_tomtGLDebugSuppressLowOther &&
+		 source == GL_DEBUG_SOURCE_API_ARB &&
+		 type == GL_DEBUG_TYPE_OTHER_ARB &&
+		 severity == GL_DEBUG_SEVERITY_LOW_ARB )
+		return;
+
+	s_tomtGLDebugCallback( source, type, id, severity,
+		static_cast<GLsizei>( strlen( message ) ), message, s_tomtGLDebugUserParam );
+}
+#endif
+
 void GLMDebugPrintf( const char *pMsg, ... )
 {
 	//$ TODO: Should this call Warning()?
@@ -1848,18 +1887,24 @@ GLMContext::GLMContext( IDirect3DDevice9 *pDevice, GLMDisplayParams *params )
 #endif
 	IncrementWindowRefCount();
 
-	// If we're using GL_ARB_debug_output, go ahead and setup the callback here.
-	if ( gGL->m_bHave_GL_ARB_debug_output && CommandLine()->FindParm( "-gl_debug" ) ) 
+	// OpenGL debug output is unavailable on Metal. Keep a local callback
+	// dispatcher so Metal diagnostics can still reach the engine callback.
+	if ( CommandLine()->FindParm( "-gl_debug" ) )
 	{
-		// This should be there if we get in here--make sure.
-		Assert(gGL->glDebugMessageControlARB);
-		gGL->glDebugMessageControlARB(GL_DONT_CARE, GL_DONT_CARE, GL_DONT_CARE, 0, (const GLuint *)NULL, GL_TRUE);
-
-		// Gonna filter these out, they're "chatty".
-		gGL->glDebugMessageControlARB(GL_DEBUG_SOURCE_API_ARB, GL_DEBUG_TYPE_OTHER_ARB, GL_DEBUG_SEVERITY_LOW_ARB, 0, (const GLuint *)NULL, GL_FALSE);
-		gGL->glDebugMessageCallbackARB(GL_Debug_Output_Callback, (void*)NULL);
-
-		GLMDebugPrintf( "GLMContext::GLMContext: Debug output (gl_arb_debug_output) enabled!\n" );
+#if defined(IOS) && IOS
+		TomtSetGLDebugOutputControl( true, true );
+		TomtSetGLDebugOutputCallback( GL_Debug_Output_Callback, nullptr );
+		GLMDebugPrintf( "GLMContext: Metal debug callback enabled!\\n" );
+#else
+		if ( gGL->m_bHave_GL_ARB_debug_output )
+		{
+			Assert(gGL->glDebugMessageControlARB);
+			gGL->glDebugMessageControlARB(GL_DONT_CARE, GL_DONT_CARE, GL_DONT_CARE, 0, (const GLuint *)NULL, GL_TRUE);
+			gGL->glDebugMessageControlARB(GL_DEBUG_SOURCE_API_ARB, GL_DEBUG_TYPE_OTHER_ARB, GL_DEBUG_SEVERITY_LOW_ARB, 0, (const GLuint *)NULL, GL_FALSE);
+			gGL->glDebugMessageCallbackARB(GL_Debug_Output_Callback, (void*)NULL);
+			GLMDebugPrintf( "GLMContext::GLMContext: Debug output (gl_arb_debug_output) enabled!\\n" );
+		}
+#endif
 	}
 
 
