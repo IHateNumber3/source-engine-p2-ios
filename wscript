@@ -497,7 +497,7 @@ def check_deps(conf):
 			'-Wl,-weak_framework,CoreHaptics'
 		])
 		conf.check_cxx(
-			fragment='#include <SDL.h>\nint main() { SDL_version v; SDL_GetVersion(&v); return 0; }',
+			fragment='#define SDL_MAIN_HANDLED\n#include <SDL.h>\nint main() { SDL_version v; SDL_GetVersion(&v); return 0; }',
 			use='SDL2',
 			msg='Checking for iOS SDL2 static library',
 			mandatory=True)
