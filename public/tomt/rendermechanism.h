@@ -58,6 +58,9 @@ typedef double GLdouble;
 #ifndef GL_ARRAY_BUFFER_ARB
 #define GL_ARRAY_BUFFER_ARB 0x8892
 #endif
+#ifndef GL_ELEMENT_ARRAY_BUFFER_ARB
+#define GL_ELEMENT_ARRAY_BUFFER_ARB 0x8893
+#endif
 #ifndef GL_FILL
 #define GL_FILL 0x1B02
 #endif
