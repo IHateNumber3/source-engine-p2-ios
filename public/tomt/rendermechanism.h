@@ -29,7 +29,22 @@
 #undef PROTECTED_THINGS_ENABLE
 
 #define DONT_DEFINE_BOOL
+#if defined(__IPHONEOS__)
+#include <SDL2/SDL_opengles2.h>
+
+// The shared TOGL entry-point table uses desktop/ARB spellings. Map the
+// legacy declaration types onto their GLES2 equivalents for iOS builds.
+#ifndef APIENTRY
+#define APIENTRY
+#endif
+typedef GLuint GLhandleARB;
+typedef char GLcharARB;
+typedef GLsizeiptr GLsizeiptrARB;
+typedef double GLclampd;
+typedef double GLdouble;
+#else
 #include <SDL2/SDL_opengl.h>
+#endif
 #include "tier0/basetypes.h"
 #include "tier0/platform.h"
 
