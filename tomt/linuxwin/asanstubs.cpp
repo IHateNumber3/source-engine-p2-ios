@@ -1,3 +1,8 @@
+#include <stdint.h>
+#if defined(IOS) && IOS
+#include <SDL2/SDL_opengles2.h>
+#endif
+
 typedef unsigned int   uint;
 
 #include "../public/togl/linuxwin/glmdisplay.h"
