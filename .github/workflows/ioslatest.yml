@@ -72,7 +72,7 @@ jobs:
           if not constraint_path.is_file():
               raise SystemExit(f"IVP source file is missing: {constraint_path}")
           constraint_source = constraint_path.read_text(errors="surrogateescape")
-          alloca_include = "#if defined(__APPLE__)\\n# include <alloca.h>\\n#endif\\n"
+          alloca_include = "#if defined(__APPLE__)\n# include <alloca.h>\n#endif\n"
           if "#include <alloca.h>" not in constraint_source and "# include <alloca.h>" not in constraint_source:
               constraint_path.write_text(alloca_include + constraint_source, errors="surrogateescape")
               patched.append(f"{constraint_path} (Apple alloca.h include)")
